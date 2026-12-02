@@ -45,6 +45,8 @@
     .bar h1{white-space:normal}
   }
   .hint-mb{display:none;margin:8px 0 2px;font-size:16px;font-weight:700;color:#334155;text-align:center}
+  #demo{display:none}
+  body.gv #demo{display:inline-block}
   /* Điện thoại: bảng nhập lên trước, cả trang cuộn được */
   @media (max-width:760px){
     :root{--fs:21px}
@@ -204,6 +206,7 @@
     ['a1','a3','b1','b3'].forEach(id => document.getElementById(id).value = '');
     draw();
   };
+  if (new URLSearchParams(location.search).has('gv')) document.body.classList.add('gv');
   document.getElementById('demo').onclick = () => {
     cls.forEach(c => DEMO[c.id].forEach((v,i) => document.getElementById(c.id+i).value = v));
     draw();
