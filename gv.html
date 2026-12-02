@@ -61,13 +61,21 @@ footer{grid-column:1/3;text-align:center;font-size:clamp(12px,1vw,16px);padding:
 #pod.go .c2 .blk{transition-delay:1.6s} #pod.go .c2 .who{transition-delay:2.7s}
 #pod.go .c1 .blk{transition-delay:3.0s} #pod.go .c1 .who{transition-delay:4.2s}
 #conf{position:absolute;inset:0;pointer-events:none}
+#tlBig{position:fixed;inset:0;background:linear-gradient(150deg,#0B2545,#0D47A1 60%);display:none;align-items:center;justify-content:center;z-index:25;cursor:pointer;padding:3vh 4vw}
+#tlBig .tlbox{max-width:1500px}
+#tlBig h2{margin:0 0 3vh;text-align:center;font-size:clamp(34px,4.4vw,76px);color:#FFE082}
+#tlBig ol{margin:0;padding-left:1.4em;font-size:clamp(20px,2.5vw,44px);line-height:1.55}
+#tlBig li{margin:1.4vh 0}
+#tlBig b{color:#FFE082}
+#tlBig .tlclose{margin-top:3vh;text-align:center;font-size:clamp(14px,1.3vw,22px);opacity:.75}
+.b.lock{background:#EF5350;color:#fff}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20}
 .modal .box{background:#fff;color:#14213D;border-radius:16px;padding:22px;width:min(420px,90vw);text-align:center}
 .modal input{font-size:22px;padding:10px;width:100%;text-align:center;border:3px solid #1565C0;border-radius:10px;margin:10px 0}
 </style></head><body>
 <div class="app">
   <header><h1>🏆 ĐẤU TRƯỜNG CẶP ĐÔI – ÔN TẬP HĐ2</h1>
-    <div class="r"><button class="b gold" id="btnPod">Bục vinh quang</button><button class="b ghost" id="btnReset">Làm mới</button></div></header>
+    <div class="r"><button class="b ghost" id="btnTL">Thể lệ</button><button class="b ghost" id="btnKhoa">Khóa bài</button><button class="b gold" id="btnPod">Bục vinh quang</button><button class="b ghost" id="btnReset">Làm mới</button></div></header>
   <div class="left">
     <div class="qr" id="qr"></div>
     <div class="scan">Quét mã để vào chơi<br><span style="font-size:.6em;font-weight:400">(bấm vào mã để phóng to)</span><br><span style="font-size:.7em;font-weight:400">2 bạn dùng chung 1 điện thoại</span></div>
@@ -93,6 +101,7 @@ footer{grid-column:1/3;text-align:center;font-size:clamp(12px,1vw,16px);padding:
 </div>
 
 <div id="qrBig"></div>
+<div id="tlBig"><div class="tlbox"><h2>THỂ LỆ</h2><ol><li>Hai bạn một cặp, dùng chung một điện thoại. Quét mã QR rồi nhập <b>tên cặp đôi</b>.</li><li><b>4 câu hỏi</b>, mỗi câu <b>2,5 điểm</b>.</li><li>Xếp hạng theo <b>điểm trước</b>, điểm bằng nhau mới xét <b>thời gian</b> làm bài.</li><li>Làm nhanh mà sai thì vẫn xếp sau. <b>Đừng bấm bừa.</b></li><li>Hết giờ thầy <b>khóa bài</b>. Vinh danh <b>3 cặp</b> dẫn đầu.</li></ol><div class="tlclose">Bấm vào màn hình để đóng</div></div></div>
 <div class="modal" id="md"><div class="box">
   <div style="font-size:20px;font-weight:700">Xóa toàn bộ kết quả?</div>
   <div style="font-size:15px;margin-top:6px">Nhập mã PIN của giáo viên để xác nhận.</div>
@@ -104,19 +113,22 @@ footer{grid-column:1/3;text-align:center;font-size:clamp(12px,1vw,16px);padding:
 <script src="qrcode.js"></script>
 <script src="config.js"></script>
 <script>
+var BAI = 'hd2';
+var TEN_BAI = 'ÔN TẬP HĐ2';
 var URL_HS = new URL('index.html', location.href.split('#')[0].split('?')[0]).href;
 var $ = function (id) { return document.getElementById(id); };
 (function () { var q = qrcode(0, 'L'); q.addData(URL_HS); q.make(); var svg = q.createSvgTag({cellSize: 8, margin: 4, scalable: true}); $('qr').innerHTML = svg; $('qrBig').innerHTML = svg + '<div>Quét mã để vào chơi – bấm để thu nhỏ</div>'; })();
 $('lnk').textContent = URL_HS;
-function setLink(ok) { var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.textContent = ok ? '● Đã kết nối máy chủ' : '● Mất kết nối máy chủ – đang thử lại'; }
+function setLink(ok) { if (dangKhoa) { veNutKhoa(); return; } var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.textContent = ok ? '● Đã kết nối máy chủ – đang nhận bài' : '● Mất kết nối máy chủ – đang thử lại'; }
 $('qr').addEventListener('click', function () { $('qrBig').style.display = 'flex'; });
 $('qrBig').addEventListener('click', function () { $('qrBig').style.display = 'none'; });
 function fmtTime(ms) { var s = ms / 1000, m = Math.floor(s / 60); var r = (s - m * 60).toFixed(1).replace('.', ','); if (s - m * 60 < 10) r = '0' + r; return m + ':' + r; }
 function fmtDiem(d) { return String(d).replace('.', ','); }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
-var last = [], known = {};
+var last = [], known = {}, dangKhoa = false;
 function render(d) {
   $('nDone').textContent = d.tong; $('nDoing').textContent = d.dangLam;
+  if (typeof d.khoa !== 'undefined' && d.khoa !== dangKhoa) { dangKhoa = d.khoa; veNutKhoa(); }
   last = d.top;
   $('empty').style.display = d.top.length ? 'none' : 'block';
   $('tb').innerHTML = d.top.map(function (r, k) {
@@ -126,10 +138,30 @@ function render(d) {
   }).join('');
 }
 function poll() {
-  goiMayChu('bangXepHang').then(function (d) { render(d); setLink(true); setTimeout(poll, 3000); },
+  goiMayChu('bangXepHang', [BAI]).then(function (d) { render(d); setLink(true); setTimeout(poll, 3000); },
     function () { setLink(false); setTimeout(poll, 5000); });
 }
 poll();
+
+// The le
+$('btnTL').addEventListener('click', function () { $('tlBig').style.display = 'flex'; });
+$('tlBig').addEventListener('click', function () { this.style.display = 'none'; });
+
+// Khoa bai
+function veNutKhoa() {
+  var b = $('btnKhoa');
+  b.textContent = dangKhoa ? 'Mở bài' : 'Khóa bài';
+  b.className = 'b ' + (dangKhoa ? 'gold' : 'ghost');
+  var n = $('net');
+  if (dangKhoa) { n.className = 'net bad'; n.textContent = '● ĐÃ KHÓA BÀI – không nhận bài nộp mới'; }
+}
+$('btnKhoa').addEventListener('click', function () {
+  var moi = !dangKhoa;
+  $('btnKhoa').disabled = true;
+  goiMayChu('datKhoa', [BAI, moi]).then(function (r) {
+    $('btnKhoa').disabled = false; dangKhoa = !!r.khoa; veNutKhoa();
+  }, function () { $('btnKhoa').disabled = false; });
+});
 
 // Podium
 $('btnPod').addEventListener('click', function () {
@@ -166,7 +198,7 @@ function confetti() {
 $('btnReset').addEventListener('click', function () { $('md').style.display = 'flex'; $('pin').value = ''; $('mdMsg').textContent = ''; $('pin').focus(); });
 $('mdNo').addEventListener('click', function () { $('md').style.display = 'none'; });
 $('mdYes').addEventListener('click', function () {
-  goiMayChu('lamMoi', [$('pin').value]).then(function (r) {
+  goiMayChu('lamMoi', [BAI, $('pin').value]).then(function (r) {
     if (!r.ok) { $('mdMsg').textContent = r.msg; return; }
     $('md').style.display = 'none'; known = {}; render({tong: 0, dangLam: 0, top: []});
   }, function () { $('mdMsg').textContent = 'Mất kết nối, hãy thử lại.'; });

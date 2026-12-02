@@ -26,6 +26,10 @@ td.l{font-weight:700;text-align:left;padding-left:6px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-size:20px;padding:13px 14px;margin:8px 0;border:3px solid #BBDEFB;border-radius:14px;background:#F5FAFF;color:#14213D}
 .opt b{display:inline-flex;width:36px;height:36px;border-radius:50%;background:#1565C0;color:#fff;align-items:center;justify-content:center;flex:none}
 .opt.sel{border-color:#1565C0;background:#BBDEFB}
+.tl{background:#FFF8E1;border:3px solid #FFC107;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:15px;color:#14213D}
+.tl b{color:#B26A00}
+.tl ul{margin:6px 0 0;padding-left:20px}
+.tl li{margin:4px 0;line-height:1.35}
 .hint{font-size:14px;color:#455A64;margin-top:6px}
 .big{font-size:56px;font-weight:800;text-align:center;color:#1565C0;margin:6px 0}
 .center{text-align:center}
@@ -45,7 +49,7 @@ sub{font-size:.7em}
   <div id="s0" class="card">
     <label for="ten">Tên cặp đôi</label>
     <input id="ten" type="text" maxlength="40" placeholder="Ví dụ: An – Bình" autocomplete="off">
-    <div class="hint">4 câu hỏi, mỗi câu 2,5 điểm. Bằng điểm thì cặp làm nhanh hơn xếp trên.</div>
+    <div class="tl"><b>THỂ LỆ</b><ul><li>4 câu hỏi, mỗi câu <b>2,5 điểm</b>.</li><li>Xếp hạng theo <b>điểm trước</b>, điểm bằng nhau mới xét <b>thời gian</b>.</li><li>Làm nhanh mà sai thì vẫn xếp sau. Đừng bấm bừa.</li><li>Thầy sẽ <b>khóa bài</b> khi hết giờ. Vinh danh <b>3 cặp</b> dẫn đầu.</li></ul></div>
     <button id="go" class="btn" disabled>BẮT ĐẦU</button>
     <div id="m0" class="msg"></div>
   </div>
@@ -86,6 +90,7 @@ sub{font-size:.7em}
 
 <script src="config.js"></script>
 <script>
+var BAI = 'hd2';
 var DE = null, token = null, i = 0, tl = [], t0 = 0, timer = null, busy = false;
 var $ = function (id) { return document.getElementById(id); };
 function fmtTime(ms) { var s = ms / 1000, m = Math.floor(s / 60); var r = (s - m * 60).toFixed(1).replace('.', ','); if (s - m * 60 < 10) r = '0' + r; return m + ':' + r; }
@@ -95,14 +100,14 @@ try {
   var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (saved && saved.done && saved.token) {
     showDone(saved);
-    goiMayChu('daNop', [saved.token]).then(function (con) { if (!con) { localStorage.removeItem(KEY); $('s2').style.display = 'none'; $('s0').style.display = 'block'; } }, function () {});
+    goiMayChu('daNop', [BAI, saved.token]).then(function (con) { if (!con) { localStorage.removeItem(KEY); $('s2').style.display = 'none'; $('s0').style.display = 'block'; } }, function () {});
   }
 } catch (e) {}
 
 $('ten').addEventListener('input', function () { $('go').disabled = this.value.trim().length < 2; });
 $('go').addEventListener('click', function () {
   if (busy) return; busy = true; $('go').disabled = true; $('m0').textContent = 'Đang kết nối...';
-  goiMayChu('batDau', [$('ten').value]).then(function (r) {
+  goiMayChu('batDau', [BAI, $('ten').value]).then(function (r) {
     busy = false;
     if (!r.ok) { $('m0').textContent = r.msg; $('go').disabled = false; return; }
     DE = r.de; token = r.token; tl = DE.map(function () { return null; }); t0 = Date.now();
@@ -118,14 +123,14 @@ function show() {
   $('dots').innerHTML = DE.map(function (_, k) { return '<span class="' + (k <= i ? 'on' : '') + '"></span>'; }).join('');
   $('qtext').innerHTML = 'Câu ' + (i + 1) + '. ' + d.q;
   var h = '';
-  if (d.num) {
+  if (d.loai === 'num') {
     h = '<input type="text" id="num" inputmode="decimal" placeholder="Ví dụ: 12,34" style="font-size:24px;text-align:center">' +
         '<div class="hint">Dùng dấu phẩy cho phần thập phân.</div>';
   } else {
     h = d.o.map(function (o, k) { return '<button class="opt' + (tl[i] === k ? ' sel' : '') + '" data-k="' + k + '"><b>' + 'ABCD'[k] + '</b>' + o + '</button>'; }).join('');
   }
   $('opts').innerHTML = h;
-  if (d.num) { var n = $('num'); n.value = tl[i] || ''; n.addEventListener('input', function () { tl[i] = this.value.trim() || null; }); }
+  if (d.loai === 'num') { var n = $('num'); n.value = tl[i] || ''; n.addEventListener('input', function () { tl[i] = this.value.trim() || null; }); }
   else [].forEach.call(document.querySelectorAll('.opt'), function (b) {
     b.addEventListener('click', function () { tl[i] = Number(this.getAttribute('data-k')); show(); });
   });
@@ -146,9 +151,9 @@ $('next').addEventListener('click', function () {
 $('cfNo').addEventListener('click', function () { $('cf').style.display = 'none'; });
 $('cfYes').addEventListener('click', function () {
   if (busy) return; busy = true; $('cfYes').disabled = true; $('cfYes').textContent = 'Đang nộp...';
-  goiMayChu('nopBai', [token, tl]).then(function (r) {
+  goiMayChu('nopBai', [BAI, token, tl]).then(function (r) {
     busy = false; $('cf').style.display = 'none';
-    if (!r.ok) { $('m1').textContent = r.msg; $('cfYes').disabled = false; $('cfYes').textContent = 'Kết thúc'; return; }
+    if (!r.ok) { $('cf').style.display='none'; $('m1').textContent = r.msg; $('cfYes').disabled = false; $('cfYes').textContent = 'Kết thúc'; return; }
     clearInterval(timer);
     var kq = {done: true, token: token, ten: $('ten').value.trim(), diem: r.diem, ms: r.ms};
     try { localStorage.setItem(KEY, JSON.stringify(kq)); } catch (e) {}
