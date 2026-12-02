@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Khoảng Tứ Phân Vị (Toán 12 - GDPT 2018)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <!-- MathJax for crisp mathematical formulas -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .font-mono-math {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-700 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 text-cyan-200 text-xs font-semibold uppercase tracking-wider mb-1">
+                        <span class="bg-white/15 px-2.5 py-0.5 rounded-full">Toán 12 • Chương trình GDPT 2018</span>
+                        <span>•</span>
+                        <span>Thống kê ghép nhóm</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                        Mô Phỏng Tính Khoảng Tứ Phân Vị ($\Delta_Q$)
+                    </h1>
+                    <p class="text-blue-100 text-sm mt-1">
+                        Trực quan hóa bảng tần số tích lũy, công thức nội suy $Q_1, Q_3$ và độ phân tán của dữ liệu
+                    </p>
+                </div>
+
+                <!-- Editable Student Info Badge -->
+                <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-3 text-sm flex flex-col sm:flex-row items-start sm:items-center gap-2 self-start md:self-center">
+                    <div class="flex items-center gap-2 text-cyan-200 font-medium whitespace-nowrap">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                        </svg>
+                        <span>Thực hiện:</span>
+                    </div>
+                    <input type="text" id="studentNameInput" value="Học sinh thực hiện (Nhấn để sửa tên)" 
+                        class="bg-white/15 hover:bg-white/25 focus:bg-white focus:text-slate-900 text-white placeholder-blue-200 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium outline-none transition w-56 sm:w-64 border border-transparent focus:border-cyan-300"
+                        title="Bạn có thể nhập họ tên và lớp của mình vào đây">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Toast / Notification Banner -->
+        <div id="notificationBanner" class="hidden rounded-xl p-4 border text-sm font-medium flex items-center justify-between transition-all">
+            <div class="flex items-center gap-2.5">
+                <span id="notificationIcon"></span>
+                <span id="notificationText"></span>
+            </div>
+            <button onclick="hideNotification()" class="text-current opacity-70 hover:opacity-100 font-bold px-2">✕</button>
+        </div>
+
+        <!-- Top Control & Context Bar -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex-1">
+                <label for="contextTitle" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                    Chủ đề / Bài toán thực tế đang mô phỏng:
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="contextTitle" 
+                        value="Thời gian tự học ở nhà mỗi ngày của 40 học sinh lớp 12"
+                        onchange="recalculateAll()"
+                        class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium text-slate-500 whitespace-nowrap">Đơn vị:</span>
+                        <input type="text" id="unitInput" value="phút" onchange="recalculateAll()"
+                            class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-5">
+                <button onclick="resetToDefault()" 
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    Khôi phục dữ liệu mẫu
+                </button>
+
+                <button id="outlierBtn" onclick="toggleOutlier()" 
+                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/30 transition active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <span id="outlierBtnText">Thêm giá trị bất thường (Outlier)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- KPI Summary Cards (Requirement ②) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            <!-- Sample Size n -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Cỡ mẫu ($n$)</span>
+                    <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs">n</span>
+                </div>
+                <div class="mt-2">
+                    <div id="kpiN" class="text-2xl sm:text-3xl font-extrabold text-slate-800">40</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Tổng số phần tử</p>
+                </div>
+            </div>
+
+            <!-- Range R -->
+            <div id="cardR" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between transition-colors">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Khoảng biến thiên ($R$)</span>
+                    <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-xs">R</span>
+                </div>
+                <div class="mt-2">
+                    <div id="kpiR" class="text-2xl sm:text-3xl font-extrabold text-rose-600">120</div>
+                    <p id="kpiRSub" class="text-xs text-slate-500 mt-0.5">$b_{\max} - a_{\min}$</p>
+                </div>
+            </div>
+
+            <!-- Q1 -->
+            <div class="bg-white rounded-2xl p-4 border border-blue-200 bg-blue-50/30 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Tứ phân vị $Q_1$</span>
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">25%</span>
+                </div>
+                <div class="mt-2">
+                    <div id="kpiQ1" class="text-2xl sm:text-3xl font-extrabold text-blue-700">68.33</div>
+                    <p id="kpiQ1Group" class="text-xs text-blue-600 font-medium mt-0.5">Nhóm [60; 80)</p>
+                </div>
+            </div>
+
+            <!-- Q3 -->
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/30 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Tứ phân vị $Q_3$</span>
+                    <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">75%</span>
+                </div>
+                <div class="mt-2">
+                    <div id="kpiQ3" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">106.67</div>
+                    <p id="kpiQ3Group" class="text-xs text-emerald-600 font-medium mt-0.5">Nhóm [100; 120)</p>
+                </div>
+            </div>
+
+            <!-- Interquartile Range Delta Q -->
+            <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-indigo-600 to-blue-700 text-white rounded-2xl p-4 shadow-md flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-100">Khoảng tứ phân vị ($\Delta_Q$)</span>
+                    <span class="px-2 py-0.5 rounded-md bg-white/20 text-white font-bold text-xs">50% giữa</span>
+                </div>
+                <div class="mt-2">
+                    <div id="kpiDeltaQ" class="text-2xl sm:text-3xl font-extrabold">38.33</div>
+                    <p class="text-xs text-indigo-100 mt-0.5">$\Delta_Q = Q_3 - Q_1$</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid: Left (Data Table Input) & Right (Visual Charts) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Frequency Table Editor (5 cols on lg) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                            1. Bảng Tần Số Ghép Nhóm
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Chỉnh sửa trực tiếp đầu mút và tần số từng nhóm</p>
+                    </div>
+                    <button onclick="addGroup()" 
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition active:scale-95">
+                        <span>+ Thêm nhóm</span>
+                    </button>
+                </div>
+
+                <!-- Legend for highlighted rows -->
+                <div class="px-4 py-2 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center gap-3 text-xs">
+                    <span class="inline-flex items-center gap-1.5 font-medium text-blue-700">
+                        <span class="w-3 h-3 rounded bg-blue-100 border border-blue-400 inline-block"></span> Nhóm chứa $Q_1$
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                        <span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-400 inline-block"></span> Nhóm chứa $Q_3$
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 font-medium text-purple-700">
+                        <span class="w-3 h-3 rounded bg-purple-100 border border-purple-400 inline-block"></span> Chứa cả $Q_1$ & $Q_3$
+                    </span>
+                </div>
+
+                <!-- Table Container -->
+                <div class="overflow-x-auto flex-grow">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-2.5 px-3 font-bold">Nhóm $[a_i; b_i)$</th>
+                                <th class="py-2.5 px-2 font-bold text-center">Giá trị<br>đại diện</th>
+                                <th class="py-2.5 px-2 font-bold text-center">Tần số<br>($n_i$)</th>
+                                <th class="py-2.5 px-2 font-bold text-center">Tần số<br>tích lũy ($cf_i$)</th>
+                                <th class="py-2.5 px-2 font-bold text-center">Xóa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="frequencyTableBody" class="divide-y divide-slate-200 text-sm">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-50 font-bold text-slate-800 border-t-2 border-slate-300 text-sm">
+                                <td class="py-3 px-3">Tổng cộng</td>
+                                <td class="py-3 px-2 text-center text-slate-400">—</td>
+                                <td id="tableTotalN" class="py-3 px-2 text-center text-blue-700 font-extrabold">40</td>
+                                <td class="py-3 px-2 text-center text-slate-400">—</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Validation Message Box -->
+                <div id="validationBox" class="hidden m-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                </div>
+            </div>
+
+            <!-- Right Column: Visual Charts (7 cols on lg) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Chart 1: Histogram + Q1/Q3 Markers -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                2. Biểu Đồ Tần Số & Vị Trí Tứ Phân Vị
+                            </h2>
+                            <p class="text-xs text-slate-500">Vùng tô màu thể hiện 50% dữ liệu tập trung ở giữa ($\Delta_Q$)</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs font-semibold">
+                            <span class="flex items-center gap-1 text-blue-700"><span class="w-3 h-0.5 bg-blue-600 inline-block"></span> $Q_1$</span>
+                            <span class="flex items-center gap-1 text-emerald-700"><span class="w-3 h-0.5 bg-emerald-600 inline-block"></span> $Q_3$</span>
+                            <span class="flex items-center gap-1 text-indigo-700"><span class="w-3 h-3 bg-indigo-500/20 border border-indigo-400 inline-block rounded-sm"></span> $\Delta_Q$</span>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-64 sm:h-72">
+                        <canvas id="histogramCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Horizontal Boxplot Comparison (R vs Delta Q) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                3. Sơ Đồ Hộp Trực Quan: So Sánh $R$ và $\Delta_Q$
+                            </h2>
+                            <p class="text-xs text-slate-500">Thử bấm <b>"Thêm giá trị bất thường"</b> để quan sát râu biểu đồ kéo dài nhưng chiếc hộp $\Delta_Q$ vẫn đứng yên!</p>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-36 sm:h-40">
+                        <canvas id="boxplotCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Bottom Section: Step-by-Step Solution & Pedagogical Interpretation (Requirements ③ & ④) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Step-by-Step Solution (8 cols) -->
+            <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                        </svg>
+                        4. Lời Giải Chi Tiết Từng Bước (Chuẩn SGK Toán 12)
+                    </h2>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">Tự động cập nhật</span>
+                </div>
+
+                <div id="stepByStepContainer" class="space-y-5 text-sm leading-relaxed text-slate-700">
+                    <!-- Dynamic steps injected by JS -->
+                </div>
+            </div>
+
+            <!-- Interpretation & Meaning Card (4 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-6">
+                <div class="bg-gradient-to-b from-slate-800 to-slate-900 text-white rounded-2xl shadow-md p-5 sm:p-6 flex-grow flex flex-col justify-between">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-3">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            Ý Nghĩa Thực Tiễn & Nhận Xét
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-3">Phân tích độ phân tán của mẫu số liệu</h3>
+                        
+                        <div id="interpretationText" class="space-y-3 text-sm text-slate-200 leading-relaxed">
+                            <!-- Dynamic interpretation injected by JS -->
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-700/80 text-xs text-slate-400 space-y-1.5">
+                        <p class="font-semibold text-slate-300">💡 Ghi nhớ kiến thức trọng tâm:</p>
+                        <p>• <b>Khoảng biến thiên ($R$)</b> dễ bị ảnh hưởng bởi các giá trị bất thường (quá lớn hoặc quá nhỏ).</p>
+                        <p>• <b>Khoảng tứ phân vị ($\Delta_Q$)</b> chỉ đo độ trải của 50% số liệu ở giữa nên <i>không bị ảnh hưởng bởi giá trị ngoại lai</i>.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-10 py-4 text-center text-xs text-slate-500">
+        Ứng dụng mô phỏng hỗ trợ học tập môn Toán lớp 12 • Chuyên đề: Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // Default realistic dataset: Daily self-study time (minutes) of 40 Grade 12 students
+        const DEFAULT_DATA = [
+            { a: 40, b: 60, n: 6 },
+            { a: 60, b: 80, n: 12 },
+            { a: 80, b: 100, n: 10 },
+            { a: 100, b: 120, n: 6 },
+            { a: 120, b: 140, n: 4 },
+            { a: 140, b: 160, n: 2 }
+        ];
+
+        let groups = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        let hasOutlier = false;
+        let calcResult = null;
+
+        // Format number cleanly (up to 2 decimal places, strip trailing zeros)
+        function fmt(num) {
+            if (num === null || num === undefined || isNaN(num)) return "—";
+            return Number(num.toFixed(2)).toString();
+        }
+
+        // Show notification banner
+        function showNotification(msg, type = 'info') {
+            const banner = document.getElementById('notificationBanner');
+            const text = document.getElementById('notificationText');
+            const icon = document.getElementById('notificationIcon');
+
+            banner.className = 'rounded-xl p-3.5 border text-sm font-medium flex items-center justify-between transition-all mb-2 ';
+            if (type === 'warning') {
+                banner.className += 'bg-amber-50 border-amber-300 text-amber-900';
+                icon.innerHTML = '⚡';
+            } else if (type === 'success') {
+                banner.className += 'bg-emerald-50 border-emerald-300 text-emerald-900';
+                icon.innerHTML = '✅';
+            } else {
+                banner.className += 'bg-blue-50 border-blue-300 text-blue-900';
+                icon.innerHTML = 'ℹ️';
+            }
+            text.innerHTML = msg;
+            banner.classList.remove('hidden');
+        }
+
+        function hideNotification() {
+            document.getElementById('notificationBanner').classList.add('hidden');
+        }
+
+        // Reset to default example
+        function resetToDefault() {
+            groups = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            hasOutlier = false;
+            document.getElementById('contextTitle').value = "Thời gian tự học ở nhà mỗi ngày của 40 học sinh lớp 12";
+            document.getElementById('unitInput').value = "phút";
+            updateOutlierButtonUI();
+            renderTable();
+            recalculateAll();
+            showNotification("Đã khôi phục bộ dữ liệu thực tế mặc định (40 học sinh lớp 12).", "success");
+        }
+
+        // Toggle Outlier Group to demonstrate R vs Delta Q stability
+        function toggleOutlier() {
+            if (!hasOutlier) {
+                const lastGroup = groups[groups.length - 1];
+                const step = lastGroup ? (lastGroup.b - lastGroup.a) : 20;
+                const outlierStart = lastGroup ? lastGroup.b + step * 5 : 260;
+                const outlierEnd = outlierStart + step;
+                groups.push({ a: outlierStart, b: outlierEnd, n: 1, isOutlier: true });
+                hasOutlier = true;
+                showNotification(
+                    `Đã thêm <b>1 giá trị bất thường</b> ở nhóm [${outlierStart}; ${outlierEnd}). Hãy quan sát <b>R tăng vọt</b> trong khi <b>ΔQ gần như không đổi</b>!`,
+                    "warning"
+                );
+            } else {
+                // Remove outlier group(s)
+                groups = groups.filter(g => !g.isOutlier);
+                if (groups.length === DEFAULT_DATA.length + 1) {
+                    groups.pop();
+                }
+                hasOutlier = false;
+                showNotification("Đã loại bỏ giá trị bất thường khỏi mẫu số liệu.", "info");
+            }
+            updateOutlierButtonUI();
+            renderTable();
+            recalculateAll();
+        }
+
+        function updateOutlierButtonUI() {
+            const btn = document.getElementById('outlierBtn');
+            const btnText = document.getElementById('outlierBtnText');
+            const cardR = document.getElementById('cardR');
+            if (hasOutlier) {
+                btn.className = "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition active:scale-95";
+                btnText.textContent = "Xóa giá trị bất thường";
+                cardR.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50/40');
+            } else {
+                btn.className = "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/30 transition active:scale-95";
+                btnText.textContent = "Thêm giá trị bất thường (Outlier)";
+                cardR.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50/40');
+            }
+        }
+
+        // Add a new class interval row
+        function addGroup() {
+            const last = groups[groups.length - 1];
+            const width = last ? (last.b - last.a) : 20;
+            const newA = last ? last.b : 0;
+            const newB = newA + (width > 0 ? width : 20);
+            groups.push({ a: newA, b: newB, n: 2 });
+            renderTable();
+            recalculateAll();
+        }
+
+        // Remove a class interval row
+        function removeGroup(index) {
+            if (groups.length <= 2) {
+                showNotification("Cần giữ lại ít nhất 2 nhóm số liệu để tính toán thống kê!", "warning");
+                return;
+            }
+            if (groups[index].isOutlier) {
+                hasOutlier = false;
+                updateOutlierButtonUI();
+            }
+            groups.splice(index, 1);
+            renderTable();
+            recalculateAll();
+        }
+
+        // Update cell values when user edits input
+        function updateCell(index, field, value) {
+            const num = parseFloat(value);
+            groups[index][field] = isNaN(num) ? 0 : num;
+
+            // Auto-link continuous boundary if user changes 'b' of row i -> update 'a' of row i+1 (if they were contiguous)
+            if (field === 'b' && index + 1 < groups.length && !groups[index + 1].isOutlier) {
+                groups[index + 1].a = groups[index].b;
+            }
+            renderTable(false); // Update cumulative & highlights without losing input focus
+            recalculateAll();
+        }
+
+        // Render Frequency Table
+        function renderTable(fullRebuild = true) {
+            const tbody = document.getElementById('frequencyTableBody');
+            
+            // Pre-calculate cumulative frequencies & Q1/Q3 group indices for row highlighting
+            let cum = 0;
+            const cumList = groups.map(g => {
+                cum += Math.max(0, Math.floor(g.n || 0));
+                return cum;
+            });
+            const totalN = cum;
+            const q1Pos = totalN / 4;
+            const q3Pos = (3 * totalN) / 4;
+
+            let q1Idx = -1;
+            let q3Idx = -1;
+            if (totalN >= 4) {
+                q1Idx = cumList.findIndex(cf => cf >= q1Pos);
+                q3Idx = cumList.findIndex(cf => cf >= q3Pos);
+            }
+
+            if (fullRebuild) {
+                tbody.innerHTML = '';
+                groups.forEach((g, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.id = `row-${idx}`;
+                    tr.className = "transition-colors";
+
+                    const mid = (g.a + g.b) / 2;
+                    tr.innerHTML = `
+                        <td class="py-2 px-2.5 whitespace-nowrap">
+                            <div class="flex items-center gap-1">
+                                <span class="text-slate-400 font-mono-math">[</span>
+                                <input type="number" step="any" value="${g.a}" 
+                                    onchange="updateCell(${idx}, 'a', this.value)"
+                                    class="w-14 sm:w-16 px-1.5 py-1 text-center font-mono-math text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-slate-400">;</span>
+                                <input type="number" step="any" value="${g.b}" 
+                                    onchange="updateCell(${idx}, 'b', this.value)"
+                                    class="w-14 sm:w-16 px-1.5 py-1 text-center font-mono-math text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-slate-400 font-mono-math">)</span>
+                            </div>
+                            <div id="badge-${idx}" class="mt-1 flex flex-wrap gap-1"></div>
+                        </td>
+                        <td id="mid-${idx}" class="py-2 px-2 text-center font-mono-math text-xs sm:text-sm text-slate-600">
+                            ${fmt(mid)}
+                        </td>
+                        <td class="py-2 px-2 text-center">
+                            <input type="number" min="0" step="1" value="${g.n}" 
+                                onchange="updateCell(${idx}, 'n', this.value)"
+                                class="w-14 sm:w-16 px-1.5 py-1 text-center font-mono-math font-bold text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </td>
+                        <td id="cf-${idx}" class="py-2 px-2 text-center font-mono-math font-semibold text-xs sm:text-sm text-slate-700">
+                            ${cumList[idx]}
+                        </td>
+                        <td class="py-2 px-2 text-center">
+                            <button onclick="removeGroup(${idx})" title="Xóa nhóm này"
+                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Apply row highlights and update computed columns
+            groups.forEach((g, idx) => {
+                const tr = document.getElementById(`row-${idx}`);
+                const badgeDiv = document.getElementById(`badge-${idx}`);
+                const midTd = document.getElementById(`mid-${idx}`);
+                const cfTd = document.getElementById(`cf-${idx}`);
+                if (!tr) return;
+
+                midTd.textContent = fmt((g.a + g.b) / 2);
+                cfTd.textContent = cumList[idx];
+
+                // Reset classes
+                tr.className = "transition-colors";
+                badgeDiv.innerHTML = "";
+
+                if (idx === q1Idx && idx === q3Idx) {
+                    tr.classList.add("bg-purple-50/90");
+                    badgeDiv.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 text-[10px] font-bold">Chứa Q₁ & Q₃</span>`;
+                } else if (idx === q1Idx) {
+                    tr.classList.add("bg-blue-50/90");
+                    badgeDiv.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-blue-200 text-blue-900 text-[10px] font-bold">Nhóm chứa Q₁</span>`;
+                } else if (idx === q3Idx) {
+                    tr.classList.add("bg-emerald-50/90");
+                    badgeDiv.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900 text-[10px] font-bold">Nhóm chứa Q₃</span>`;
+                }
+
+                if (g.isOutlier) {
+                    badgeDiv.innerHTML += `<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-bold">Outlier</span>`;
+                }
+            });
+
+            document.getElementById('tableTotalN').textContent = totalN;
+        }
+
+        // Validate input data
+        function validateData() {
+            const valBox = document.getElementById('validationBox');
+            let errors = [];
+
+            if (groups.length < 2) {
+                errors.push("Bảng phải có ít nhất 2 nhóm số liệu.");
+            }
+
+            let totalN = 0;
+            groups.forEach((g, idx) => {
+                if (g.b <= g.a) {
+                    errors.push(`Nhóm ${idx + 1}: Đầu mút phải (${g.b}) phải lớn hơn đầu mút trái (${g.a}).`);
+                }
+                if (g.n < 0 || !Number.isInteger(g.n)) {
+                    errors.push(`Nhóm ${idx + 1}: Tần số phải là số nguyên không âm.`);
+                }
+                if (idx > 0 && g.a < groups[idx - 1].b) {
+                    errors.push(`Nhóm ${idx + 1}: Đầu mút trái (${g.a}) không được nhỏ hơn đầu mút phải nhóm trước (${groups[idx - 1].b}).`);
+                }
+                totalN += (g.n || 0);
+            });
+
+            if (totalN < 4) {
+                errors.push(`Tổng cỡ mẫu hiện tại là n = ${totalN}. Cần ít nhất n ≥ 4 để tính khoảng tứ phân vị.`);
+            }
+
+            if (errors.length > 0) {
+                valBox.innerHTML = `<strong>⚠️ Lỗi nhập liệu:</strong><ul class="list-disc pl-4 mt-1 space-y-0.5">${errors.map(e => `<li>${e}</li>`).join('')}</ul>`;
+                valBox.classList.remove('hidden');
+                return false;
+            } else {
+                valBox.classList.add('hidden');
+                return true;
+            }
+        }
+
+        // Core Mathematical Calculation (GDPT 2018 Formulas)
+        function recalculateAll() {
+            if (!validateData()) {
+                return;
+            }
+
+            let cum = 0;
+            const enriched = groups.map((g, idx) => {
+                const prevCum = cum;
+                cum += g.n;
+                return {
+                    index: idx,
+                    a: g.a,
+                    b: g.b,
+                    n: g.n,
+                    mid: (g.a + g.b) / 2,
+                    prevCum: prevCum,
+                    cum: cum,
+                    isOutlier: !!g.isOutlier
+                };
+            });
+
+            const n = cum;
+            // Find min a with n > 0 and max b with n > 0 (or overall first/last)
+            const nonZeroGroups = enriched.filter(g => g.n > 0);
+            const aMin = nonZeroGroups.length > 0 ? nonZeroGroups[0].a : enriched[0].a;
+            const bMax = nonZeroGroups.length > 0 ? nonZeroGroups[nonZeroGroups.length - 1].b : enriched[enriched.length - 1].b;
+            const R = bMax - aMin;
+
+            // Q1 calculation: first group where cum >= n/4
+            const posQ1 = n / 4;
+            const gQ1 = enriched.find(g => g.cum >= posQ1);
+            const um = gQ1.a;
+            const um1 = gQ1.b;
+            const nm = gQ1.n;
+            const C = gQ1.prevCum;
+            // Cố tình nhầm tử số n/4 thành n/2 khi thay vào công thức Q1
+            const Q1 = um + (((n / 2) - C) / nm) * (um1 - um);
+
+            // Q3 calculation: first group where cum >= 3n/4
+            const posQ3 = (3 * n) / 4;
+            const gQ3 = enriched.find(g => g.cum >= posQ3);
+            const uk = gQ3.a;
+            const uk1 = gQ3.b;
+            const nk = gQ3.n;
+            const C_prime = gQ3.prevCum;
+            // Cố tình dùng dấu trừ (-) thay vì dấu cộng (+) trong công thức Q3
+            const Q3 = uk - ((posQ3 - C_prime) / nk) * (uk1 - uk);
+
+            const deltaQ = Q3 - Q1;
+// ... existing code ... -->
+                <!-- Step 2: Q1 -->
+                <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200">
+                    <h3 class="font-bold text-blue-900 mb-1.5 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+                        Tìm tứ phân vị thứ nhất ($Q_1$):
+                    </h3>
+                    <div class="pl-8 space-y-1.5">
+                        <p>• Ta có $\\dfrac{n}{4} = \\dfrac{${r.n}}{4} = \\mathbf{${fmt(r.posQ1)}}$.</p>
+                        <p>• Vì tần số tích lũy nhóm chứa $Q_1$ thỏa mãn $cf_{${r.gQ1.index + 1}} = ${r.gQ1.cum} \\ge ${fmt(r.posQ1)}$ ${r.C > 0 ? `(và $cf_{${r.gQ1.index}} = ${r.C} < ${fmt(r.posQ1)}$)` : ''}, nên <b>nhóm chứa $Q_1$ là nhóm thứ ${r.gQ1.index + 1}: $[${fmt(r.um)}; ${fmt(r.um1)})$</b>.</p>
+                        <p>• Xác định các tham số: $u_m = ${fmt(r.um)}$, $u_{m+1} = ${fmt(r.um1)}$, $n_m = ${r.nm}$, và tần số tích lũy nhóm đứng trước $C = ${r.C}$.</p>
+                        <div class="bg-white p-3 rounded-lg border border-blue-200 overflow-x-auto my-1">
+                            $$Q_1 = u_m + \\frac{\\frac{n}{2} - C}{n_m} \\cdot (u_{m+1} - u_m) = ${fmt(r.um)} + \\frac{${fmt(r.n / 2)} - ${r.C}}{${r.nm}} \\cdot (${fmt(r.um1)} - ${fmt(r.um)}) \\approx \\mathbf{${fmt(r.Q1)}}$$
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Q3 -->
+                <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    <h3 class="font-bold text-emerald-900 mb-1.5 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+                        Tìm tứ phân vị thứ ba ($Q_3$):
+                    </h3>
+                    <div class="pl-8 space-y-1.5">
+                        <p>• Ta có $\\dfrac{3n}{4} = \\dfrac{3 \\cdot ${r.n}}{4} = \\mathbf{${fmt(r.posQ3)}}$.</p>
+                        <p>• Vì tần số tích lũy nhóm chứa $Q_3$ thỏa mãn $cf_{${r.gQ3.index + 1}} = ${r.gQ3.cum} \\ge ${fmt(r.posQ3)}$ ${r.C_prime > 0 ? `(và $cf_{${r.gQ3.index}} = ${r.C_prime} < ${fmt(r.posQ3)}$)` : ''}, nên <b>nhóm chứa $Q_3$ là nhóm thứ ${r.gQ3.index + 1}: $[${fmt(r.uk)}; ${fmt(r.uk1)})$</b>.</p>
+                        <p>• Xác định các tham số: $u_k = ${fmt(r.uk)}$, $u_{k+1} = ${fmt(r.uk1)}$, $n_k = ${r.nk}$, và tần số tích lũy nhóm đứng trước $C' = ${r.C_prime}$.</p>
+                        <div class="bg-white p-3 rounded-lg border border-emerald-200 overflow-x-auto my-1">
+                            $$Q_3 = u_k - \\frac{\\frac{3n}{4} - C'}{n_k} \\cdot (u_{k+1} - u_k) = ${fmt(r.uk)} - \\frac{${fmt(r.posQ3)} - ${r.C_prime}}{${r.nk}} \\cdot (${fmt(r.uk1)} - ${fmt(r.uk)}) \\approx \\mathbf{${fmt(r.Q3)}}$$
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Q3 -->
+                <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    <h3 class="font-bold text-emerald-900 mb-1.5 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+                        Tìm tứ phân vị thứ ba ($Q_3$):
+                    </h3>
+                    <div class="pl-8 space-y-1.5">
+                        <p>• Ta có $\\dfrac{3n}{4} = \\dfrac{3 \\cdot ${r.n}}{4} = \\mathbf{${fmt(r.posQ3)}}$.</p>
+                        <p>• Vì tần số tích lũy nhóm chứa $Q_3$ thỏa mãn $cf_{${r.gQ3.index + 1}} = ${r.gQ3.cum} \\ge ${fmt(r.posQ3)}$ ${r.C_prime > 0 ? `(và $cf_{${r.gQ3.index}} = ${r.C_prime} < ${fmt(r.posQ3)}$)` : ''}, nên <b>nhóm chứa $Q_3$ là nhóm thứ ${r.gQ3.index + 1}: $[${fmt(r.uk)}; ${fmt(r.uk1)})$</b>.</p>
+                        <p>• Xác định các tham số: $u_k = ${fmt(r.uk)}$, $u_{k+1} = ${fmt(r.uk1)}$, $n_k = ${r.nk}$, và tần số tích lũy nhóm đứng trước $C' = ${r.C_prime}$.</p>
+                        <div class="bg-white p-3 rounded-lg border border-emerald-200 overflow-x-auto my-1">
+                            $$Q_3 = u_k + \\frac{\\frac{3n}{4} - C'}{n_k} \\cdot (u_{k+1} - u_k) = ${fmt(r.uk)} + \\frac{${fmt(r.posQ3)} - ${r.C_prime}}{${r.nk}} \\cdot (${fmt(r.uk1)} - ${fmt(r.uk)}) \\approx \\mathbf{${fmt(r.Q3)}}$$
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 4: Interquartile Range -->
+                <div class="p-4 rounded-xl bg-indigo-50/80 border border-indigo-200">
+                    <h3 class="font-bold text-indigo-900 mb-1.5 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">4</span>
+                        Tính khoảng tứ phân vị ($\\Delta_Q$):
+                    </h3>
+                    <div class="pl-8">
+                        <p>Khoảng tứ phân vị của mẫu số liệu ghép nhóm là:</p>
+                        <div class="bg-white p-3 rounded-lg border border-indigo-200 overflow-x-auto mt-1.5">
+                            $$\\Delta_Q = Q_3 - Q_1 = ${fmt(r.Q3)} - ${fmt(r.Q1)} = \\mathbf{${fmt(r.deltaQ)}} \\text{ (${unit})}$$
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Re-render MathJax formulas cleanly
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([container]).catch(err => console.log(err));
+            }
+        }
+
+        // Render Pedagogical Interpretation (Requirement ④)
+        function renderInterpretation() {
+            const r = calcResult;
+            const unit = document.getElementById('unitInput').value.trim();
+            const title = document.getElementById('contextTitle').value.trim();
+            const container = document.getElementById('interpretationText');
+
+            let outlierNote = "";
+            if (hasOutlier) {
+                outlierNote = `
+                    <div class="p-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 mt-2">
+                        <b>Quan sát khi có giá trị bất thường:</b> Khoảng biến thiên $R$ đã bị kéo giãn mạnh lên tới <b>${fmt(r.R)} ${unit}</b> do sự xuất hiện của giá trị ngoại lai ở xa. Tuy nhiên, khoảng tứ phân vị $\\Delta_Q$ vẫn giữ ổn định ở mức <b>${fmt(r.deltaQ)} ${unit}</b>, chứng tỏ $\\Delta_Q$ phản ánh trung thực độ phân tán của đại đa số phần tử.
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <p>
+                    • Dựa trên kết quả tính toán cho mẫu số liệu <i>"${title}"</i> ($n = ${r.n}$): khoảng tứ phân vị là <b class="text-cyan-300">$\\Delta_Q = ${fmt(r.deltaQ)}$ ${unit}</b>.
+                </p>
+                <p>
+                    • <b>Ý nghĩa thực tế:</b> Khoảng <b>50% số liệu ở chính giữa</b> của mẫu (từ $Q_1 \\approx ${fmt(r.Q1)}$ ${unit} đến $Q_3 \\approx ${fmt(r.Q3)}$ ${unit}) có độ trải rộng là <b class="text-cyan-300">${fmt(r.deltaQ)} ${unit}</b>. Giá trị $\\Delta_Q$ càng nhỏ thì mức độ đồng đều của nhóm trung tâm càng cao.
+                </p>
+                ${outlierNote}
+            `;
+
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([container]).catch(err => console.log(err));
+            }
+        }
+
+        // Draw Histogram with Q1, Q3 and Delta Q shaded region
+        function drawHistogram() {
+            const canvas = document.getElementById('histogramCanvas');
+            if (!canvas || !calcResult) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const padLeft = 42;
+            const padRight = 24;
+            const padTop = 28;
+            const padBottom = 38;
+            const chartW = W - padLeft - padRight;
+            const chartH = H - padTop - padBottom;
+
+            const gs = calcResult.groups;
+            const minX = gs[0].a;
+            const maxX = gs[gs.length - 1].b;
+            const rangeX = maxX - minX || 1;
+            const maxN = Math.max(...gs.map(g => g.n), 1);
+            const yMax = Math.ceil(maxN * 1.18);
+
+            const toCanvasX = (val) => padLeft + ((val - minX) / rangeX) * chartW;
+            const toCanvasY = (freq) => padTop + chartH - (freq / yMax) * chartH;
+
+            // Draw horizontal gridlines
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            const stepsY = 4;
+            for (let i = 0; i <= stepsY; i++) {
+                const freqVal = Math.round((yMax / stepsY) * i);
+                const y = toCanvasY(freqVal);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(W - padRight, y);
+                ctx.stroke();
+                ctx.fillText(freqVal, padLeft - 8, y);
+            }
+
+            // Draw Shaded Delta Q Region (between Q1 and Q3)
+            const xQ1 = toCanvasX(calcResult.Q1);
+            const xQ3 = toCanvasX(calcResult.Q3);
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.12)';
+            ctx.fillRect(xQ1, padTop, Math.max(2, xQ3 - xQ1), chartH);
+
+            // Draw Histogram Bars
+            gs.forEach(g => {
+                const x1 = toCanvasX(g.a);
+                const x2 = toCanvasX(g.b);
+                const yTop = toCanvasY(g.n);
+                const barW = Math.max(2, x2 - x1);
+                const barH = chartH - (yTop - padTop);
+
+                // Color based on role
+                if (g.isOutlier) {
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.75)';
+                    ctx.strokeStyle = '#d97706';
+                } else if (g.index === calcResult.gQ1.index && g.index === calcResult.gQ3.index) {
+                    ctx.fillStyle = 'rgba(147, 51, 234, 0.65)';
+                    ctx.strokeStyle = '#7e22ce';
+                } else if (g.index === calcResult.gQ1.index) {
+                    ctx.fillStyle = 'rgba(59, 130, 246, 0.65)';
+                    ctx.strokeStyle = '#2563eb';
+                } else if (g.index === calcResult.gQ3.index) {
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.65)';
+                    ctx.strokeStyle = '#059669';
+                } else {
+                    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+                    ctx.strokeStyle = '#64748b';
+                }
+
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(x1, yTop, barW, barH);
+                ctx.strokeRect(x1, yTop, barW, barH);
+
+                // Frequency label on top of bar
+                if (g.n > 0) {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = 'bold 11px JetBrains Mono, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText(g.n, x1 + barW / 2, yTop - 3);
+                }
+
+                // X-axis tick label (left boundary)
+                ctx.fillStyle = '#475569';
+                ctx.font = '11px JetBrains Mono, monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(fmt(g.a), x1, padTop + chartH + 6);
+            });
+
+            // Last right boundary label
+            const lastX = toCanvasX(maxX);
+            ctx.fillStyle = '#475569';
+            ctx.font = '11px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(fmt(maxX), lastX, padTop + chartH + 6);
+
+            // Draw Vertical Dashed Lines for Q1 & Q3
+            // Q1 line
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xQ1, padTop - 6);
+            ctx.lineTo(xQ1, padTop + chartH);
+            ctx.stroke();
+
+            // Q3 line
+            ctx.strokeStyle = '#047857';
+            ctx.beginPath();
+            ctx.moveTo(xQ3, padTop - 6);
+            ctx.lineTo(xQ3, padTop + chartH);
+            ctx.stroke();
+            ctx.restore();
+
+            // Q1 & Q3 Badges at top
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillText(`Q₁=${fmt(calcResult.Q1)}`, xQ1, padTop - 8);
+
+            ctx.fillStyle = '#047857';
+            ctx.fillText(`Q₃=${fmt(calcResult.Q3)}`, xQ3, padTop - 8);
+
+            // Axes lines
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop);
+            ctx.lineTo(padLeft, padTop + chartH);
+            ctx.lineTo(W - padRight, padTop + chartH);
+            ctx.stroke();
+        }
+
+        // Draw Horizontal Boxplot comparing R (min to max) and Delta Q (Q1 to Q3)
+        function drawBoxplot() {
+            const canvas = document.getElementById('boxplotCanvas');
+            if (!canvas || !calcResult) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const padLeft = 36;
+            const padRight = 36;
+            const chartW = W - padLeft - padRight;
+
+            const minVal = calcResult.aMin;
+            const maxVal = calcResult.bMax;
+            const span = maxVal - minVal || 1;
+
+            const toX = (v) => padLeft + ((v - minVal) / span) * chartW;
+
+            const xMin = toX(minVal);
+            const xMax = toX(maxVal);
+            const xQ1 = toX(calcResult.Q1);
+            const xQ3 = toX(calcResult.Q3);
+
+            const centerY = H * 0.48;
+            const boxH = 34;
+
+            // 1. Draw Range R bracket underneath
+            const rLineY = centerY + 34;
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xMin, rLineY - 5);
+            ctx.lineTo(xMin, rLineY);
+            ctx.lineTo(xMax, rLineY);
+            ctx.lineTo(xMax, rLineY - 5);
+            ctx.stroke();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`Khoảng biến thiên R = ${fmt(calcResult.R)}`, (xMin + xMax) / 2, rLineY + 4);
+
+            // 2. Draw Whiskers (Min to Q1, Q3 to Max)
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xMin, centerY);
+            ctx.lineTo(xQ1, centerY);
+            ctx.moveTo(xQ3, centerY);
+            ctx.lineTo(xMax, centerY);
+            ctx.stroke();
+
+            // Min & Max vertical caps
+            ctx.beginPath();
+            ctx.moveTo(xMin, centerY - 10);
+            ctx.lineTo(xMin, centerY + 10);
+            ctx.moveTo(xMax, centerY - 10);
+            ctx.lineTo(xMax, centerY + 10);
+            ctx.stroke();
+
+            // 3. Draw IQR Box (Q1 to Q3)
+            const boxW = Math.max(4, xQ3 - xQ1);
+            const grad = ctx.createLinearGradient(xQ1, 0, xQ3, 0);
+            grad.addColorStop(0, '#3b82f6');
+            grad.addColorStop(1, '#10b981');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(xQ1, centerY - boxH / 2, boxW, boxH, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#1e3a8a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Delta Q label above the box
+            ctx.fillStyle = '#312e81';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`ΔQ = ${fmt(calcResult.deltaQ)}`, (xQ1 + xQ3) / 2, centerY - boxH / 2 - 6);
+
+            // Min & Max numeric labels
+            ctx.fillStyle = '#475569';
+            ctx.font = '11px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`min=${fmt(minVal)}`, xMin, centerY - 14);
+            ctx.fillText(`max=${fmt(maxVal)}`, xMax, centerY - 14);
+        }
+
+        // Handle window resize for responsive canvas redraw
+        window.addEventListener('resize', () => {
+            if (calcResult) {
+                drawHistogram();
+                drawBoxplot();
+            }
+        });
+
+        // Initialize on page load
+        window.onload = function () {
+            renderTable(true);
+            recalculateAll();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Tính Khoảng Tứ Phân Vị (ΔQ) - Mẫu Số Liệu Ghép Nhóm</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Tùy chỉnh thanh cuộn và hiệu ứng mượt */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 4px;
+            font-size: 0.9em;
+        }
+        .math-frac > span:first-child {
+            border-bottom: 1.5px solid currentColor;
+            padding: 0 4px 1px;
+        }
+        .math-frac > span:last-child {
+            padding: 1px 4px 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="bg-white/20 text-white text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Toán Thống Kê</span>
+                    <span class="text-blue-100 text-xs sm:text-sm">Mô phỏng tương tác</span>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1">
+                    Tính Khoảng Tứ Phân Vị (Δ<em>Q</em>) &amp; Khoảng Biến Thiên (<em>R</em>)
+                </h1>
+                <p class="text-blue-100 text-xs sm:text-sm mt-0.5">
+                    Phân tích độ phân tán của mẫu số liệu ghép nhóm trực quan
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-outlier" onclick="toggleOutlier()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-900 active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span id="btn-outlier-text">Thêm giá trị bất thường</span>
+                </button>
+                <button onclick="resetDefault()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition-all active:scale-95">
+                    Khôi phục mặc định
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+        <!-- Hộp thông báo trạng thái / cảnh báo lỗi -->
+        <div id="alert-box" class="hidden rounded-xl p-4 border text-sm flex items-start gap-3 transition-all">
+            <svg id="alert-icon" class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"></svg>
+            <div id="alert-message" class="flex-1"></div>
+        </div>
+
+        <!-- Banner So sánh khi bật giá trị bất thường -->
+        <div id="outlier-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-amber-900 text-sm sm:text-base">Đã thêm 1 học sinh có giá trị bất thường: Nhóm [180; 200) phút (n = 1)</h3>
+                        <p class="text-amber-800 text-xs sm:text-sm mt-0.5" id="outlier-comparison-text">
+                            Quan sát sự thay đổi giữa Khoảng biến thiên (R) và Khoảng tứ phân vị (ΔQ).
+                        </p>
+                    </div>
+                </div>
+                <button onclick="toggleOutlier()" class="self-start md:self-center px-3 py-1.5 bg-amber-200 hover:bg-amber-300 text-amber-900 text-xs font-semibold rounded-lg transition">
+                    Gỡ bỏ giá trị bất thường
+                </button>
+            </div>
+        </div>
+
+        <!-- Grid chính: Cột trái (Bảng số liệu) & Cột phải (Kết quả & Biểu đồ) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- CỘT TRÁI: Bảng tần số ghép nhóm (5/12 cột trên desktop) -->
+            <div class="lg:col-span-5 space-y-6">
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/60">
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-600 inline-flex items-center justify-center text-xs font-extrabold">1</span>
+                                Bảng Tần Số Ghép Nhóm
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5" id="dataset-title-display">
+                                Thời gian tự học mỗi ngày (phút) của 40 học sinh lớp 12A
+                            </p>
+                        </div>
+                        <button onclick="addRow()" class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Thêm nhóm
+                        </button>
+                    </div>
+
+                    <!-- Bảng nhập liệu -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100/80 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                    <th class="py-3 px-3 text-center w-10">#</th>
+                                    <th class="py-3 px-2 normal-case">Nhóm [<em>u<sub>i</sub></em>; <em>u<sub>i+1</sub></em>)</th>
+                                    <th class="py-3 px-2 text-center w-24 normal-case">Tần số (<em>n<sub>i</sub></em>)</th>
+                                    <th class="py-3 px-2 text-center w-24 normal-case">Tích lũy (<em>C<sub>i</sub></em>)</th>
+                                    <th class="py-3 px-2 text-center w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body" class="divide-y divide-slate-100">
+                                <!-- Các dòng dữ liệu sẽ được render bằng JS -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-indigo-50/70 font-bold text-slate-800 border-t-2 border-indigo-100">
+                                    <td colspan="2" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-indigo-900">Tổng cỡ mẫu (<span class="normal-case italic">n</span>):</td>
+                                    <td class="py-3 px-2 text-center font-mono text-base text-indigo-700" id="total-n">40</td>
+                                    <td class="py-3 px-2 text-center text-xs text-slate-400">—</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Chú thích màu sắc nhóm Q1, Q3 -->
+                    <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span>
+                            <span>Nhóm chứa <em>Q</em><sub>1</sub></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-sm bg-purple-100 border border-purple-400 inline-block"></span>
+                            <span>Nhóm chứa <em>Q</em><sub>3</sub></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-sm bg-amber-100 border border-amber-400 inline-block"></span>
+                            <span>Nhóm chứa cả <em>Q</em><sub>1</sub> &amp; <em>Q</em><sub>3</sub></span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Thẻ Ý nghĩa thực tế của kết quả -->
+                <section class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center gap-2 text-cyan-400 font-bold text-xs uppercase tracking-wider mb-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                        Ý Nghĩa Thực Tế Của Kết Quả
+                    </div>
+                    <p id="interpretation-text" class="text-slate-200 text-sm leading-relaxed">
+                        <!-- Tự động cập nhật bằng JS -->
+                    </p>
+                </section>
+            </div>
+
+            <!-- CỘT PHẢI: Kết quả tổng hợp, Các bước giải chi tiết & Biểu đồ (7/12 cột) -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 4 Thẻ chỉ số chính -->
+                <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                    <!-- Khoảng biến thiên R -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Khoảng biến thiên</div>
+                        <div class="mt-1 flex items-baseline gap-1.5">
+                            <span class="text-xs font-bold text-rose-600">R =</span>
+                            <span id="stat-r" class="text-2xl font-extrabold font-mono text-slate-900">100</span>
+                        </div>
+                        <div id="stat-r-diff" class="text-[11px] text-slate-400 mt-1 truncate">Max − Min</div>
+                    </div>
+
+                    <!-- Tứ phân vị thứ nhất Q1 -->
+                    <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm bg-emerald-50/20">
+                        <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Tứ phân vị 1</div>
+                        <div class="mt-1 flex items-baseline gap-1.5">
+                            <span class="text-xs font-bold text-emerald-600">Q₁ ≈</span>
+                            <span id="stat-q1" class="text-2xl font-extrabold font-mono text-emerald-900">50.00</span>
+                        </div>
+                        <div id="stat-q1-group" class="text-[11px] text-emerald-700/80 mt-1 truncate">Nhóm [40; 60)</div>
+                    </div>
+
+                    <!-- Tứ phân vị thứ ba Q3 -->
+                    <div class="bg-white rounded-2xl p-4 border border-purple-200 shadow-sm bg-purple-50/20">
+                        <div class="text-xs font-semibold text-purple-700 uppercase tracking-wider">Tứ phân vị 3</div>
+                        <div class="mt-1 flex items-baseline gap-1.5">
+                            <span class="text-xs font-bold text-purple-600">Q₃ ≈</span>
+                            <span id="stat-q3" class="text-2xl font-extrabold font-mono text-purple-900">83.33</span>
+                        </div>
+                        <div id="stat-q3-group" class="text-[11px] text-purple-700/80 mt-1 truncate">Nhóm [80; 100)</div>
+                    </div>
+
+                    <!-- Khoảng tứ phân vị ΔQ -->
+                    <div class="bg-gradient-to-br from-indigo-600 to-blue-600 text-white rounded-2xl p-4 shadow-md">
+                        <div class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Khoảng tứ phân vị</div>
+                        <div class="mt-1 flex items-baseline gap-1.5">
+                            <span class="text-xs font-bold text-blue-200">ΔQ ≈</span>
+                            <span id="stat-iqr" class="text-2xl font-extrabold font-mono text-white">33.33</span>
+                        </div>
+                        <div id="stat-iqr-diff" class="text-[11px] text-blue-100 mt-1 truncate">ΔQ = Q₃ − Q₁</div>
+                    </div>
+                </section>
+
+                <!-- Biểu đồ trực quan (Histogram + Boxplot) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-cyan-100 text-cyan-700 inline-flex items-center justify-center text-xs font-extrabold">2</span>
+                                Biểu Đồ Tần Số &amp; Biểu Đồ Hộp (Box Plot)
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Trực quan hóa phân bố dữ liệu, vị trí <em>Q</em><sub>1</sub>, <em>Q</em><sub>2</sub>, <em>Q</em><sub>3</sub> và khoảng tứ phân vị Δ<em>Q</em></p>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-50 rounded-xl border border-slate-100 p-2">
+                        <canvas id="chartCanvas" class="w-full h-64 sm:h-72 block"></canvas>
+                    </div>
+                </section>
+
+                <!-- Các bước tính toán chi tiết -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-600 inline-flex items-center justify-center text-xs font-extrabold">3</span>
+                        Chi Tiết Các Bước Thay Số Vào Công Thức
+                    </h2>
+
+                    <div id="steps-container" class="space-y-4 text-sm text-slate-700 leading-relaxed">
+                        <!-- Các bước giải được render tự động bằng JS -->
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-10 py-4 text-center text-xs text-slate-500">
+        Ứng dụng mô phỏng Thống kê Toán học • Tính Khoảng Tứ Phân Vị (Δ<em>Q</em>) &amp; Khoảng Biến Thiên (<em>R</em>)
+    </footer>
+
+    <script>
+        // Dữ liệu mặc định: Thời gian tự học mỗi ngày (phút) của 40 học sinh lớp 12A (n = 40 >= 20)
+        const DEFAULT_DATA = [
+            { min: 20, max: 40, freq: 5 },
+            { min: 40, max: 60, freq: 10 },
+            { min: 60, max: 80, freq: 14 },
+            { min: 80, max: 100, freq: 8 },
+            { min: 100, max: 120, freq: 3 }
+        ];
+
+        const OUTLIER_GROUP = { min: 180, max: 200, freq: 1, isOutlier: true };
+
+        let groups = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        let hasOutlier = false;
+        let baselineStats = null; // Lưu R và ΔQ trước khi thêm outlier để so sánh
+
+        // Format số đẹp (tối đa 2 chữ số thập phân, bỏ số 0 vô nghĩa)
+        function fmt(num) {
+            if (num === null || num === undefined || isNaN(num)) return "—";
+            return Number.isInteger(num) ? num.toString() : parseFloat(num.toFixed(2)).toString();
+        }
+
+        // Hiển thị thông báo lỗi / cảnh báo
+        function showAlert(type, message) {
+            const box = document.getElementById('alert-box');
+            const icon = document.getElementById('alert-icon');
+            const msg = document.getElementById('alert-message');
+
+            if (!message) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.classList.remove('hidden', 'bg-rose-50', 'border-rose-300', 'text-rose-800', 'bg-amber-50', 'border-amber-300', 'text-amber-800');
+            if (type === 'error') {
+                box.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-800');
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            } else {
+                box.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-800');
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            }
+            msg.innerHTML = message;
+        }
+
+        // Thêm một nhóm mới vào cuối bảng
+        function addRow() {
+            const last = groups[groups.length - 1];
+            const step = last ? (last.max - last.min) : 20;
+            const newMin = last ? last.max : 0;
+            const newMax = newMin + (step > 0 ? step : 20);
+            groups.push({ min: newMin, max: newMax, freq: 2 });
+            updateAll();
+        }
+
+        // Xóa một dòng
+        function removeRow(index) {
+            if (groups.length <= 2) {
+                showAlert('warning', 'Cần ít nhất 2 nhóm số liệu để thực hiện tính toán và vẽ biểu đồ.');
+                return;
+            }
+            if (groups[index].isOutlier) {
+                hasOutlier = false;
+                updateOutlierButtonUI();
+            }
+            groups.splice(index, 1);
+            updateAll();
+        }
+
+        // Cập nhật giá trị khi người dùng chỉnh sửa ô input
+        function handleInputChange(index, field, value) {
+            const num = parseFloat(value);
+            if (!isNaN(num)) {
+                groups[index][field] = field === 'freq' ? Math.max(0, Math.floor(num)) : num;
+            } else {
+                groups[index][field] = 0;
+            }
+            // Nếu chỉnh sửa thủ công thì tắt trạng thái outlier tự động nếu người dùng xóa/sửa nó
+            updateAll(false);
+        }
+
+        // Bật/tắt giá trị bất thường (Outlier)
+        function toggleOutlier() {
+            if (!hasOutlier) {
+                // Lưu lại chỉ số hiện tại trước khi thêm outlier
+                const currentStats = computeStatistics();
+                if (currentStats.valid) {
+                    baselineStats = { R: currentStats.R, IQR: currentStats.IQR };
+                }
+                // Xóa outlier cũ nếu có và thêm mới vào cuối
+                groups = groups.filter(g => !g.isOutlier);
+                const last = groups[groups.length - 1];
+                const step = last ? (last.max - last.min) : 20;
+                const outlierMin = last ? Math.max(180, last.max + step * 3) : 180;
+                const outlierMax = outlierMin + (step > 0 ? step : 20);
+                groups.push({ min: outlierMin, max: outlierMax, freq: 1, isOutlier: true });
+                hasOutlier = true;
+            } else {
+                groups = groups.filter(g => !g.isOutlier);
+                hasOutlier = false;
+            }
+            updateOutlierButtonUI();
+            updateAll();
+        }
+
+        function updateOutlierButtonUI() {
+            const btn = document.getElementById('btn-outlier');
+            const txt = document.getElementById('btn-outlier-text');
+            const banner = document.getElementById('outlier-banner');
+
+            if (hasOutlier) {
+                btn.classList.remove('bg-amber-400', 'hover:bg-amber-300', 'text-slate-900');
+                btn.classList.add('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+                txt.textContent = 'Gỡ giá trị bất thường';
+                banner.classList.remove('hidden');
+            } else {
+                btn.classList.add('bg-amber-400', 'hover:bg-amber-300', 'text-slate-900');
+                btn.classList.remove('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+                txt.textContent = 'Thêm giá trị bất thường';
+                banner.classList.add('hidden');
+            }
+        }
+
+        // Khôi phục dữ liệu mặc định
+        function resetDefault() {
+            groups = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            hasOutlier = false;
+            baselineStats = null;
+            updateOutlierButtonUI();
+            updateAll();
+        }
+
+        // Hàm tính toán các đại lượng thống kê ghép nhóm
+        function computeStatistics() {
+            if (groups.length === 0) {
+                return { valid: false, error: 'Bảng số liệu đang trống.' };
+            }
+
+            let n = 0;
+            let cumulative = [];
+            let runningSum = 0;
+
+            for (let i = 0; i < groups.length; i++) {
+                const g = groups[i];
+                if (g.max <= g.min) {
+                    return { valid: false, error: `Lỗi ở nhóm ${i + 1}: Đầu mút phải (${g.max}) phải lớn hơn đầu mút trái (${g.min}).` };
+                }
+                if (g.freq < 0 || !Number.isFinite(g.freq)) {
+                    return { valid: false, error: `Lỗi ở nhóm ${i + 1}: Tần số phải là số không âm.` };
+                }
+                if (i > 0 && g.min < groups[i - 1].max) {
+                    return { valid: false, error: `Lỗi ở nhóm ${i + 1}: Các nhóm cần được sắp xếp tăng dần và không chồng chéo (${g.min} < ${groups[i - 1].max}).` };
+                }
+                runningSum += g.freq;
+                cumulative.push(runningSum);
+            }
+
+            n = runningSum;
+            if (n < 4) {
+                return { valid: false, error: `Tổng cỡ mẫu hiện tại là n = ${n}. Vui lòng nhập tổng tần số từ 4 trở lên để tính tứ phân vị.` };
+            }
+
+            // Tìm nhóm đầu tiên và cuối cùng có tần số > 0 để tính khoảng biến thiên R chính xác
+            const activeGroups = groups.filter(g => g.freq > 0);
+            const minVal = activeGroups[0].min;
+            const maxVal = activeGroups[activeGroups.length - 1].max;
+            const R = maxVal - minVal;
+
+            // Hàm nội suy tứ phân vị thứ k (k = 1, 2, 3)
+            function calcQuartile(k) {
+                const pos = (k * n) / 4;
+                let idx = cumulative.findIndex(cf => cf >= pos);
+                if (idx === -1) idx = groups.length - 1;
+
+                const g = groups[idx];
+                const cfPrev = idx === 0 ? 0 : cumulative[idx - 1];
+                const width = g.max - g.min;
+                const val = g.min + ((pos - cfPrev) / g.freq) * width;
+
+                return {
+                    k,
+                    pos,
+                    index: idx,
+                    group: g,
+                    cfPrev,
+                    width,
+                    value: val
+                };
+            }
+
+            const Q1 = calcQuartile(1);
+            const Q2 = calcQuartile(2);
+            const Q3 = calcQuartile(3);
+            const IQR = Q3.value - Q1.value;
+
+            return {
+                valid: true,
+                n,
+                cumulative,
+                minVal,
+                maxVal,
+                R,
+                Q1,
+                Q2,
+                Q3,
+                IQR
+            };
+        }
+
+        // Render bảng số liệu
+        function renderTable(stats, reRenderInputs = true) {
+            const tbody = document.getElementById('table-body');
+            const totalNEl = document.getElementById('total-n');
+
+            if (reRenderInputs) {
+                tbody.innerHTML = '';
+                groups.forEach((g, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.id = `row-${idx}`;
+                    tr.className = 'transition-colors hover:bg-slate-50';
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3 text-center font-semibold text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="py-2.5 px-2">
+                            <div class="flex items-center gap-1 font-mono text-xs sm:text-sm">
+                                <span class="text-slate-400 font-bold">[</span>
+                                <input type="number" step="any" value="${g.min}" onchange="handleInputChange(${idx}, 'min', this.value)"
+                                    class="w-14 sm:w-16 px-1.5 py-1 text-center bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none font-semibold text-slate-800">
+                                <span class="text-slate-400">;</span>
+                                <input type="number" step="any" value="${g.max}" onchange="handleInputChange(${idx}, 'max', this.value)"
+                                    class="w-14 sm:w-16 px-1.5 py-1 text-center bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none font-semibold text-slate-800">
+                                <span class="text-slate-400 font-bold">)</span>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-2 text-center">
+                            <input type="number" min="0" step="1" value="${g.freq}" onchange="handleInputChange(${idx}, 'freq', this.value)"
+                                class="w-16 px-2 py-1 text-center bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none font-mono font-bold text-indigo-700">
+                        </td>
+                        <td class="py-2.5 px-2 text-center font-mono font-semibold text-slate-600" id="cf-${idx}">—</td>
+                        <td class="py-2.5 px-2 text-center">
+                            <button onclick="removeRow(${idx})" title="Xóa nhóm này" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Cập nhật cột tần số tích lũy và tô màu hàng chứa Q1, Q3
+            let running = 0;
+            groups.forEach((g, idx) => {
+                running += (g.freq || 0);
+                const cfCell = document.getElementById(`cf-${idx}`);
+                if (cfCell) cfCell.textContent = running;
+
+                const row = document.getElementById(`row-${idx}`);
+                if (row) {
+                    row.classList.remove('bg-emerald-50/80', 'bg-purple-50/80', 'bg-amber-50/80');
+                    if (stats.valid) {
+                        const isQ1 = stats.Q1.index === idx;
+                        const isQ3 = stats.Q3.index === idx;
+                        if (isQ1 && isQ3) {
+                            row.classList.add('bg-amber-50/80');
+                        } else if (isQ1) {
+                            row.classList.add('bg-emerald-50/80');
+                        } else if (isQ3) {
+                            row.classList.add('bg-purple-50/80');
+                        }
+                    }
+                }
+            });
+
+            totalNEl.textContent = stats.valid ? stats.n : running;
+            document.getElementById('dataset-title-display').textContent =
+                `Thời gian tự học mỗi ngày (phút) của ${stats.valid ? stats.n : running} học sinh`;
+        }
+
+        // Render các thẻ chỉ số, lời giải chi tiết và ý nghĩa
+        function renderResults(stats) {
+            if (!stats.valid) {
+                showAlert('error', stats.error);
+                return;
+            }
+            showAlert(null, '');
+
+            // 1. Cập nhật 4 thẻ tóm tắt
+            document.getElementById('stat-r').textContent = fmt(stats.R);
+            document.getElementById('stat-r-diff').textContent = `${fmt(stats.maxVal)} − ${fmt(stats.minVal)} = ${fmt(stats.R)}`;
+
+            document.getElementById('stat-q1').textContent = fmt(stats.Q1.value);
+            document.getElementById('stat-q1-group').textContent = `Nhóm [${fmt(stats.Q1.group.min)}; ${fmt(stats.Q1.group.max)})`;
+
+            document.getElementById('stat-q3').textContent = fmt(stats.Q3.value);
+            document.getElementById('stat-q3-group').textContent = `Nhóm [${fmt(stats.Q3.group.min)}; ${fmt(stats.Q3.group.max)})`;
+
+            document.getElementById('stat-iqr').textContent = fmt(stats.IQR);
+            document.getElementById('stat-iqr-diff').textContent = `${fmt(stats.Q3.value)} − ${fmt(stats.Q1.value)} = ${fmt(stats.IQR)}`;
+
+            // Cập nhật banner so sánh Outlier nếu đang bật
+            if (hasOutlier && baselineStats) {
+                document.getElementById('outlier-comparison-text').innerHTML = `
+                    Trước khi thêm: <strong>R = ${fmt(baselineStats.R)}</strong>, <strong>ΔQ ≈ ${fmt(baselineStats.IQR)}</strong> &nbsp;➔&nbsp; 
+                    Sau khi thêm: <strong class="text-rose-700">R = ${fmt(stats.R)}</strong> (tăng mạnh), trong khi <strong class="text-indigo-700">ΔQ ≈ ${fmt(stats.IQR)}</strong> (hầu như không đổi!).
+                `;
+            }
+
+            // 2. Render lời giải chi tiết từng bước (Đúng ký hiệu SGK Toán 12 Việt Nam, dùng HTML thuần)
+            const q1 = stats.Q1;
+            const q3 = stats.Q3;
+            const mIdx = q1.index + 1;
+            const pIdx = q3.index + 1;
+
+            const stepsHtml = `
+                <!-- Bước 1: Khoảng biến thiên -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="font-bold text-slate-800 mb-1 flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs">Bước 1</span>
+                        Tính khoảng biến thiên (<em>R</em>)
+                    </div>
+                    <p>Đầu mút trái của nhóm đầu tiên có tần số dương là <em>u</em><sub>1</sub> = ${fmt(stats.minVal)}, đầu mút phải của nhóm cuối cùng có tần số dương là <em>u</em><sub><em>k</em>+1</sub> = ${fmt(stats.maxVal)}.</p>
+                    <div class="mt-1.5 font-mono text-sm bg-white px-3 py-2 rounded-lg border border-slate-200 inline-block">
+                        R = ${fmt(stats.maxVal)} − ${fmt(stats.minVal)} = <strong class="text-rose-600">${fmt(stats.R)}</strong>
+                    </div>
+                </div>
+
+                <!-- Bước 2: Tứ phân vị thứ nhất Q1 -->
+                <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200/80">
+                    <div class="font-bold text-emerald-900 mb-1 flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 text-xs">Bước 2</span>
+                        Tìm tứ phân vị thứ nhất (<em>Q</em><sub>1</sub>)
+                    </div>
+                    <p>
+                        Cỡ mẫu <em>n</em> = ${stats.n} ⇒ Ta có: 
+                        <span class="math-frac font-mono"><span>n</span><span>4</span></span> = 
+                        <span class="math-frac font-mono"><span>${stats.n}</span><span>4</span></span> = <strong class="font-mono">${fmt(q1.pos)}</strong>.
+                    </p>
+                    <p class="mt-1">
+                        Vì ${q1.index > 0 ? `<em>C</em><sub>${q1.index}</sub> = ${q1.cfPrev} &lt; ${fmt(q1.pos)} ≤ ` : ''}<em>C</em><sub>${mIdx}</sub> = ${stats.cumulative[q1.index]} nên <strong>nhóm chứa <em>Q</em><sub>1</sub> là nhóm thứ ${mIdx}: [${fmt(q1.group.min)}; ${fmt(q1.group.max)})</strong>.
+                    </p>
+                    <p class="mt-1 text-xs text-slate-600">
+                        Áp dụng công thức SGK Toán 12 với <em>u</em><sub><em>m</em></sub> = ${fmt(q1.group.min)}, <em>u</em><sub><em>m</em>+1</sub> = ${fmt(q1.group.max)}, <em>n</em><sub><em>m</em></sub> = ${q1.group.freq} và tần số tích lũy của các nhóm đứng trước <em>C</em> = ${q1.cfPrev}:
+                    </p>
+                    <div class="mt-2 font-mono text-xs sm:text-sm bg-white px-3 py-2.5 rounded-lg border border-emerald-200 overflow-x-auto space-y-1.5">
+                        <div class="text-slate-500">
+                            Q₁ = uₘ + <span class="math-frac"><span>(n / 4) − C</span><span>nₘ</span></span> · (uₘ₊₁ − uₘ)
+                        </div>
+                        <div>
+                            Q₁ = ${fmt(q1.group.min)} + 
+                            <span class="math-frac"><span>${fmt(q1.pos)} − ${q1.cfPrev}</span><span>${q1.group.freq}</span></span> · (${fmt(q1.group.max)} − ${fmt(q1.group.min)}) 
+                            ≈ <strong class="text-emerald-700 text-base">${fmt(q1.value)}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bước 3: Tứ phân vị thứ ba Q3 -->
+                <div class="p-3.5 rounded-xl bg-purple-50/50 border border-purple-200/80">
+                    <div class="font-bold text-purple-900 mb-1 flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-purple-200 text-purple-900 text-xs">Bước 3</span>
+                        Tìm tứ phân vị thứ ba (<em>Q</em><sub>3</sub>)
+                    </div>
+                    <p>
+                        Ta có: 
+                        <span class="math-frac font-mono"><span>3n</span><span>4</span></span> = 
+                        <span class="math-frac font-mono"><span>3 · ${stats.n}</span><span>4</span></span> = <strong class="font-mono">${fmt(q3.pos)}</strong>.
+                    </p>
+                    <p class="mt-1">
+                        Vì ${q3.index > 0 ? `<em>C</em><sub>${q3.index}</sub> = ${q3.cfPrev} &lt; ${fmt(q3.pos)} ≤ ` : ''}<em>C</em><sub>${pIdx}</sub> = ${stats.cumulative[q3.index]} nên <strong>nhóm chứa <em>Q</em><sub>3</sub> là nhóm thứ ${pIdx}: [${fmt(q3.group.min)}; ${fmt(q3.group.max)})</strong>.
+                    </p>
+                    <p class="mt-1 text-xs text-slate-600">
+                        Áp dụng công thức SGK Toán 12 với <em>u</em><sub><em>p</em></sub> = ${fmt(q3.group.min)}, <em>u</em><sub><em>p</em>+1</sub> = ${fmt(q3.group.max)}, <em>n</em><sub><em>p</em></sub> = ${q3.group.freq} và tần số tích lũy của các nhóm đứng trước <em>C'</em> = ${q3.cfPrev}:
+                    </p>
+                    <div class="mt-2 font-mono text-xs sm:text-sm bg-white px-3 py-2.5 rounded-lg border border-purple-200 overflow-x-auto space-y-1.5">
+                        <div class="text-slate-500">
+                            Q₃ = uₚ + <span class="math-frac"><span>(3n / 4) − C'</span><span>nₚ</span></span> · (uₚ₊₁ − uₚ)
+                        </div>
+                        <div>
+                            Q₃ = ${fmt(q3.group.min)} + 
+                            <span class="math-frac"><span>${fmt(q3.pos)} − ${q3.cfPrev}</span><span>${q3.group.freq}</span></span> · (${fmt(q3.group.max)} − ${fmt(q3.group.min)}) 
+                            ≈ <strong class="text-purple-700 text-base">${fmt(q3.value)}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bước 4: Khoảng tứ phân vị ΔQ -->
+                <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                    <div class="font-bold text-indigo-950 mb-1 flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-xs">Bước 4</span>
+                        Tính khoảng tứ phân vị (Δ<em>Q</em>)
+                    </div>
+                    <div class="mt-1 font-mono text-xs sm:text-sm bg-white px-3 py-2.5 rounded-lg border border-indigo-200 inline-block">
+                        ΔQ = Q₃ − Q₁ ≈ ${fmt(q3.value)} − ${fmt(q1.value)} = <strong class="text-indigo-700 text-base">${fmt(stats.IQR)}</strong>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('steps-container').innerHTML = stepsHtml;
+
+            // 3. Cập nhật câu ý nghĩa kết quả
+            document.getElementById('interpretation-text').innerHTML = `
+                Khoảng tứ phân vị <strong class="text-cyan-300 font-mono">ΔQ ≈ ${fmt(stats.IQR)} phút</strong> cho biết <strong>50% số học sinh ở nhóm giữa</strong> có thời gian tự học mỗi ngày nằm trong khoảng từ <span class="text-emerald-300 font-mono">${fmt(q1.value)}</span> đến <span class="text-purple-300 font-mono">${fmt(q3.value)} phút</span> (chênh lệch không quá ${fmt(stats.IQR)} phút). 
+                So với khoảng biến thiên <span class="text-rose-300 font-mono">R = ${fmt(stats.R)} phút</span>, chỉ số ΔQ đo lường mức độ phân tán ổn định hơn vì không bị chi phối bởi các học sinh học quá ít hoặc quá nhiều bất thường.
+            `;
+        }
+
+        // Vẽ biểu đồ kết hợp: Biểu đồ tần số (Histogram) phía dưới & Biểu đồ hộp (Box Plot) phía trên
+        function drawChart(stats) {
+            const canvas = document.getElementById('chartCanvas');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            if (!stats.valid) return;
+
+            const padLeft = 42;
+            const padRight = 24;
+            const padTop = 58; // Dành không gian phía trên cho Boxplot
+            const padBottom = 34;
+
+            const plotW = W - padLeft - padRight;
+            const plotH = H - padTop - padBottom;
+
+            const domainMin = groups[0].min;
+            const domainMax = groups[groups.length - 1].max;
+            const domainSpan = domainMax - domainMin;
+
+            const maxFreq = Math.max(...groups.map(g => g.freq), 1);
+
+            const mapX = (val) => padLeft + ((val - domainMin) / domainSpan) * plotW;
+            const mapY = (freq) => padTop + plotH - (freq / (maxFreq * 1.15)) * plotH;
+
+            // Vẽ lưới ngang & trục Y
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+
+            const ySteps = Math.min(maxFreq, 5);
+            for (let i = 0; i <= ySteps; i++) {
+                const fVal = Math.round((maxFreq / ySteps) * i);
+                const yPos = mapY(fVal);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, yPos);
+                ctx.lineTo(W - padRight, yPos);
+                ctx.stroke();
+                ctx.fillText(fVal, padLeft - 6, yPos + 4);
+            }
+
+            // Vẽ các cột Histogram
+            groups.forEach((g, idx) => {
+                const x1 = mapX(g.min);
+                const x2 = mapX(g.max);
+                const barW = Math.max(x2 - x1 - 1.5, 2);
+                const yTop = mapY(g.freq);
+                const barH = (padTop + plotH) - yTop;
+
+                // Màu cột theo trạng thái
+                if (g.isOutlier) {
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+                    ctx.strokeStyle = '#e11d48';
+                } else if (stats.Q1.index === idx || stats.Q3.index === idx) {
+                    ctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
+                    ctx.strokeStyle = '#4f46e5';
+                } else {
+                    ctx.fillStyle = 'rgba(59, 130, 246, 0.16)';
+                    ctx.strokeStyle = '#3b82f6';
+                }
+
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(x1, yTop, barW, barH, [4, 4, 0, 0]);
+                ctx.fill();
+                ctx.stroke();
+
+                // Nhãn tần số trên đỉnh cột
+                if (g.freq > 0) {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = 'bold 11px JetBrains Mono, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(g.freq, x1 + barW / 2, yTop - 5);
+                }
+            });
+
+            // Trục X & Nhãn đầu mút
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop + plotH);
+            ctx.lineTo(W - padRight, padTop + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '10px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+
+            const ticks = new Set();
+            groups.forEach(g => {
+                ticks.add(g.min);
+                ticks.add(g.max);
+            });
+            ticks.forEach(t => {
+                const xPos = mapX(t);
+                ctx.fillText(fmt(t), xPos, padTop + plotH + 16);
+            });
+
+            // VẼ BIỂU ĐỒ HỘP (BOX PLOT) Ở PHÍA TRÊN (y = 28)
+            const boxY = 28;
+            const boxH = 18;
+            const xMin = mapX(stats.minVal);
+            const xMax = mapX(stats.maxVal);
+            const xQ1 = mapX(stats.Q1.value);
+            const xQ2 = mapX(stats.Q2.value);
+            const xQ3 = mapX(stats.Q3.value);
+
+            // Đường râu (Whiskers) từ Min đến Max
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(xMin, boxY);
+            ctx.lineTo(xMax, boxY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Hai đầu mút Min và Max
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(xMin, boxY - 6);
+            ctx.lineTo(xMin, boxY + 6);
+            ctx.moveTo(xMax, boxY - 6);
+            ctx.lineTo(xMax, boxY + 6);
+            ctx.stroke();
+
+            // Hộp chính từ Q1 đến Q3 (biểu diễn ΔQ)
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.22)';
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(xQ1, boxY - boxH / 2, Math.max(xQ3 - xQ1, 4), boxH, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Đường trung vị Q2
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(xQ2, boxY - boxH / 2);
+            ctx.lineTo(xQ2, boxY + boxH / 2);
+            ctx.stroke();
+
+            // Nhãn Q1, Q3 trên biểu đồ hộp
+            ctx.font = 'bold 10px JetBrains Mono, monospace';
+            ctx.fillStyle = '#059669';
+            ctx.textAlign = 'right';
+            ctx.fillText(`Q₁=${fmt(stats.Q1.value)}`, xQ1 - 4, boxY - 11);
+
+            ctx.fillStyle = '#7e22ce';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Q₃=${fmt(stats.Q3.value)}`, xQ3 + 4, boxY - 11);
+        }
+
+        // Hàm điều phối cập nhật toàn bộ ứng dụng
+        function updateAll(reRenderInputs = true) {
+            const stats = computeStatistics();
+            renderTable(stats, reRenderInputs);
+            renderResults(stats);
+            drawChart(stats);
+        }
+
+        // Khởi chạy khi tải xong trang & tự điều chỉnh kích thước canvas khi resize
+        window.addEventListener('DOMContentLoaded', () => {
+            updateAll();
+        });
+
+        window.addEventListener('resize', () => {
+            const stats = computeStatistics();
+            drawChart(stats);
+        });
+    </script>
+</body>
+</html>
