@@ -44,6 +44,26 @@
     .alg{width:100%;border-right:none;flex:1 1 auto}
     .bar h1{white-space:normal}
   }
+  .hint-mb{display:none;margin:8px 0 2px;font-size:16px;font-weight:700;color:#334155;text-align:center}
+  /* Điện thoại: bảng nhập lên trước, cả trang cuộn được */
+  @media (max-width:760px){
+    :root{--fs:21px}
+    html,body{height:auto}
+    body{min-height:100dvh;overflow:visible}
+    .bar{position:sticky;top:0;z-index:5;padding:6px 12px;gap:10px}
+    .bar h1{font-size:19px;white-space:normal;line-height:1.25}
+    .btn{font-size:20px;padding:5px 14px;border-width:2px}
+    .btn.small{font-size:15px;padding:3px 9px}
+    .main{flex-direction:column}
+    .alg{order:0;flex:0 0 auto;width:100%;border-right:none;overflow:visible;padding:10px 10px 4px}
+    .gview{order:1;flex:0 0 auto;height:340px;border-bottom:none;border-top:3px solid #000}
+    th{font-size:16px;padding:0 2px}
+    td.lab{font-size:20px}
+    input{min-width:0;height:54px;border-width:3px}
+    .out{min-height:54px;line-height:46px;border-width:3px}
+    .msg,.note{font-size:16px}
+    .hint-mb{display:block}
+  }
 </style>
 </head>
 <body>
@@ -69,12 +89,13 @@
       </tbody>
     </table>
     <div class="msg" id="msg"></div>
+    <div class="hint-mb">Vuốt xuống để xem biểu đồ hộp ↓</div>
   </div>
   <div class="gview" id="gv"><svg id="svg" aria-label="Biểu đồ hộp của hai lớp"></svg></div>
 </div>
 <script>
 (function(){
-  const FS = 32;                       // cỡ chữ (px) trên đồ thị
+  let FS = 32;                         // cỡ chữ (px) trên đồ thị, tính lại theo khung vẽ
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.getElementById('svg'), gv = document.getElementById('gv');
   const cls = [
@@ -116,6 +137,7 @@
 
   function draw(){
     const W = gv.clientWidth, H = gv.clientHeight;
+    FS = Math.max(15, Math.min(32, Math.round(Math.min(W/13, H/16))));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = '';
     const data = cls.map(c => ({c, v: read(c).v}));
