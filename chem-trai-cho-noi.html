@@ -56,8 +56,9 @@ svg{display:block;width:100%;height:100%}
 .diem{flex:1;max-width:420px;background:var(--giay);border:3px solid var(--muc);border-radius:4px;box-shadow:3px 3px 0 var(--muc);height:46px;position:relative;overflow:hidden;display:flex;align-items:center;padding:0 12px;gap:8px;font-weight:600}
 .diem i{position:absolute;inset:0 auto 0 0;background:var(--vang);border-right:3px solid var(--muc);transition:width .3s}
 .diem.it i{background:#ff8d7c}
-.diem.len{animation:len .28s ease-out}.diem.hut{animation:hut .36s linear;border-color:var(--sai)}
+.diem.len{animation:len .28s ease-out}.diem.hut{animation:hut .36s linear,do .7s linear}
 @keyframes len{40%{transform:scale(1.05)}}
+@keyframes do{0%,80%{border-color:var(--sai)}}
 @keyframes hut{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .diem *{position:relative}.diem i{position:absolute}
 .diem b{font:400 23px/1 var(--de);font-variant-numeric:tabular-nums}
@@ -110,7 +111,7 @@ input::placeholder{color:#6a6480}
 .tom div{border:3px solid var(--muc);border-radius:4px;padding:8px 4px;text-align:center;font-size:14px;line-height:1.25}
 .tom b{display:block;font:400 26px/1.15 var(--de)}
 .xem{display:grid;gap:10px}
-.xem>div{border:3px solid var(--sai);border-radius:4px;padding:10px 12px;display:grid;gap:4px;overflow-x:auto}
+.xem>div{border:3px solid var(--sai);border-radius:4px;padding:10px 12px;display:grid;gap:10px;overflow-x:auto}
 .xem>div.lo{border-color:var(--muc)}
 .xem em{font-style:normal;font-weight:600;color:var(--sai)}.xem .lo em{color:var(--muc)}
 @media(max-width:760px){.ds{grid-template-columns:repeat(2,minmax(0,1fr))}}
