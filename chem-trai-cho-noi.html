@@ -464,7 +464,7 @@ if (typeof module !== 'undefined') module.exports = TRAI;
 /* Hồ sơ học sinh, điểm cao nhất, xếp hạng 10 người.
    MAY_CHU để trống: mọi thứ chỉ lưu trên máy đang chơi. Dán link /exec của Apps Script (may-chu/Code.gs) vào đây thì có bảng chung nhiều máy. */
 const XH = (() => {
-  const MAY_CHU = '';
+  const MAY_CHU = 'https://script.google.com/macros/s/AKfycbwDW0qrMJwJ8OpgLrPmpAb0wz68mhoHHr64IAZ6prrRkPZr-rMJauCNNVIF3MowHiO5/exec';
   const SO = CONG_THUC.MAN.length, toiDa = k => 50 + 10 * CONG_THUC.MAN[k].n / 2, tongToiDa = CONG_THUC.MAN.reduce((t, _, k) => t + toiDa(k), 0);
   const gon = (s, n) => String(s || '').normalize('NFC').replace(/[<>{}\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   const chuan = h => ({ truong: gon(h.truong, 60), lop: gon(h.lop, 12).toUpperCase().replace(/\s/g, ''), ten: gon(h.ten, 50) });
@@ -475,7 +475,7 @@ const XH = (() => {
   const taiMay = hs => xep(Object.values(hs).map(h => ({ ...chuan(h), tong: tong(h), sao: tongSao(h), luc: h.luc || 0, khoa: khoa(h) })));
   // máy chủ: cùng kiểu gọi với config.js của thầy (POST, không gửi cookie)
   function goi(fn, args) {
-    const c = new AbortController(), hen = setTimeout(() => c.abort(), 15000);
+    const c = new AbortController(), hen = setTimeout(() => c.abort(), 30000);
     return fetch(MAY_CHU, { method: 'POST', body: JSON.stringify({ fn, args }), redirect: 'follow', credentials: 'omit', signal: c.signal }).then(r => r.json()).then(r => { if (r.err) throw Error(r.err); return r.res }).finally(() => clearTimeout(hen));
   }
   const nop = h => MAY_CHU ? goi('nop', [{ ...chuan(h), diem: h.diem, sao: h.sao }]) : Promise.resolve(null);
@@ -788,7 +788,12 @@ const veDiem = () => { $('diem').textContent = Math.max(0, S.diem); $('vach').st
 const luu = () => { try { localStorage.setItem(KHOA, JSON.stringify({ toc: S.toc, nhac: S.nhac, tieng: S.tieng, sao: S.sao, hs: S.hs, ai: S.ai })) } catch { } };
 
 /* ---- Thông tin học sinh ---- */
-function hoi() { const h = S.hs[S.ai] || {}; for (const k of ['truong', 'lop', 'ten']) $('f_' + k).value = h[k] || (k !== 'ten' && S.gan ? S.gan[k] : '') || ''; $('hsLoi').hidden = true; $('hsHuy').hidden = !S.hs[S.ai]; $('hsRieng').textContent = XH.chung ? 'Họ tên, lớp, trường và điểm của em sẽ hiện trên bảng xếp hạng chung.' : 'Thông tin và điểm chỉ lưu trên máy này.'; AM.nhac(null); hien('hs') }
+// gửi điểm lên bảng chung; mất mạng thì lần mở sau hoặc kỷ lục sau gửi lại
+let guiDang = null;
+const doi = ms => new Promise(r => setTimeout(r, ms)), chuaGui = h => XH.chung && XH.tong(h) > 0 && h.gui !== XH.tong(h);
+const guiMot = (h, lan = 0) => { if (!chuaGui(h)) return; const t = XH.tong(h); return XH.nop(h).then(() => { h.gui = t; luu() }).catch(() => lan < 3 ? doi((lan + 1) * 5000 * (1 + Math.random())).then(() => guiMot(h, lan + 1)) : 0) };
+function gui(...ds) { for (const h of ds) if (chuaGui(h)) guiDang = (guiDang || Promise.resolve()).then(() => guiMot(h)) }
+function hoi() { const h = S.hs[S.ai] || {}; for (const k of ['truong', 'lop', 'ten']) $('f_' + k).value = h[k] || (k !== 'ten' && S.gan ? S.gan[k] : '') || ''; $('hsLoi').hidden = true; $('hsHuy').hidden = !S.hs[S.ai]; $('hsRieng').textContent = XH.chung ? 'Họ tên, lớp, trường và điểm của em được gửi cho thầy Phong. Bảng xếp hạng chung chỉ hiện tên viết tắt, lớp, trường và điểm.' : 'Thông tin và điểm chỉ lưu trên máy này.'; AM.nhac(null); hien('hs') }
 $('hsForm').addEventListener('submit', e => {
   e.preventDefault(); const h = XH.chuan({ truong: $('f_truong').value, lop: $('f_lop').value, ten: $('f_ten').value }), t = XH.thieu(h);
   if (t) { $('hsLoi').textContent = { truong: 'Em chưa điền trường.', lop: 'Em chưa điền lớp.', ten: 'Em điền đủ họ và tên.' }[t]; $('hsLoi').hidden = false; $('f_' + t).focus(); return }
@@ -805,7 +810,7 @@ function veBang(ds, ghi) {
 }
 function moBang() {
   hien('bang'); const may = () => XH.taiMay(S.hs); if (!XH.chung) return veBang(may(), 'Bảng này gồm những người đã chơi trên máy này.');
-  veBang(may(), 'Đang tải bảng chung…'); XH.bang(S.hs[S.ai]).then(d => S.man === 'bang' && veBang(d.map(h => ({ ...h, khoa: h.toi ? S.ai : '' })), 'Bảng chung của mọi máy.')).catch(() => S.man === 'bang' && veBang(may(), 'Chưa tải được bảng chung, đây là điểm trên máy này.'));
+  veBang(may(), 'Đang tải bảng chung…'); Promise.race([guiDang, doi(guiDang ? 8000 : 0)]).then(() => XH.bang(S.hs[S.ai])).then(d => S.man === 'bang' && veBang(d.map(h => ({ ...h, khoa: h.toi ? S.ai : '' })), 'Bảng chung của mọi máy.')).catch(() => S.man === 'bang' && veBang(may(), 'Chưa tải được bảng chung, đây là điểm trên máy này.'));
 }
 $('xemBang').addEventListener('click', moBang); $('doiHs').addEventListener('click', hoi); $('hsHuy').addEventListener('click', () => hien('mo'));
 
@@ -916,7 +921,7 @@ let truoc = 0; const vong = t => { const dt = Math.min(.05, (t - truoc) / 1000 |
 function ket() {
   const k = S.k, thang = S.diem > 0, dem = k => S.log.filter(l => l.kq === k).length, nham = S.log.filter(l => l.kq === 'nham'), lo = S.log.filter(l => l.kq === 'lo'), loi = nham.length + lo.length, n = !thang ? 0 : !loi ? 3 : loi < 3 ? 2 : 1;
   const h = ho(), cu = h.diem[k] || 0, moi = Math.max(0, S.diem), kyLuc = moi > cu; if (kyLuc) { h.diem[k] = moi; h.luc = Date.now() } if (n > (h.sao[k] || 0)) h.sao[k] = n;
-  if (h !== KHACH && !S.daNop) { S.daNop = true; luu(); if (kyLuc) XH.nop(h).catch(() => { }) } else luu(); hien('het'); AM.nhac(null);
+  if (h !== KHACH && !S.daNop) { S.daNop = true; luu(); if (kyLuc) gui(h) } else luu(); hien('het'); AM.nhac(null);
   (thang ? [523, 659, 784, 1047] : [330, 262, 196]).forEach((f, i) => AM.keu(f, .45, 'triangle', .25 + i * .13, .2));
   const o = (l, m) => { const c = ds[l.so], viet = c.dong.length > 2 ? c.dong.map(d => `<div>${ct(d)}</div>`).join('') : `<div>${ct(c.dong.join(''))}</div>`; return m ? `<div><em>Chém nhầm:</em>${viet}<div>${toan(c.loi)}</div><div><b>Công thức đúng:</b> ${ct(c.chuan)}</div></div>` : `<div class="lo"><em>Để rơi, công thức này đúng:</em>${viet}</div>` };
   const het = DS.every((_, i) => ho().sao[i]);
@@ -941,7 +946,7 @@ function khoiDong(d) {
   if (d && d.man && d.sao && DS[d.k]) S = { ...S, ...d }; if (!TEN[S.toc]) S.toc = 'vua'; if (!S.sao || typeof S.sao !== 'object') S.sao = {}; if (!S.hs || typeof S.hs !== 'object' || Array.isArray(S.hs)) S.hs = {}; for (const k in S.hs) if (!S.hs[k] || !S.hs[k].diem || !S.hs[k].sao || !S.hs[k].ten) delete S.hs[k]; AM.dat('nhac', S.nhac); AM.dat('tieng', S.tieng);
   document.querySelectorAll('.nvThe').forEach(e => e.innerHTML = TRAI.ninja()); canh(S.k); doCo(); veMo(); veAm(); const m = S.man; if (m === 'choi' || m === 'nghi' || m === 'het') ds = CONG_THUC.taoMan(boNgau(S.ma), S.k);
   if (m === 'choi' || m === 'nghi') { S.i = Math.max(-1, ...S.log.map(l => l.so)) + 1; cho = .5; dangNV('cho'); veDiem(); hien('nghi'); AM.nhac(S.k) } else if (m === 'het') ket(); else if (m === 'gioi') gioi(S.k); else if (m === 'bang') moBang(); else hien('mo');
-  requestAnimationFrame(vong);
+  gui(...Object.values(S.hs)); requestAnimationFrame(vong);
 }
 window.CHEM = { LUAT, AM, ho, gioi, no, hq: () => hq, giot: () => giot, veNo, ve, buoc, trai: () => song, tt: () => S, batDau, cat, vuot, net, co: () => [W, H, co, lan] }; // để máy chơi thử
 const hot = window.claude?.hot; hot?.snapshot?.(() => S); if (hot?.ready) hot.ready(khoiDong); else khoiDong(hot?.data);
